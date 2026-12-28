@@ -18,3 +18,32 @@ Record device models, OS, build, timestamps and outcomes without biometric data.
 | Large text, VoiceOver, TalkBack, reduced motion, either hand | Readable prompts, focus order, no clipping |
  
 Measure false accepts, false rejects, spoof acceptance and time across consenting users, lighting and cameras. Record sample size. A successful demo cannot certify biometric accuracy.
+
+# Results · 28 December 2026
+"Browser" is the two-phone page. "Emulator" is two Android 14 emulators with a shared virtual Bluetooth radio. "Code" is an automated test of the same code the app runs. **No row has been tried on real phones or with a live person yet.**
+
+| Exercise | Result | Where |
+|---|---|---|
+| Pay with no internet on either phone | Pass. No outside request was made | Browser |
+| Settle when the receiver reconnects alone | Pass, transaction `e1f696d5…` | Browser, testnet |
+| Receiver chosen explicitly, swapped account | Pass | Code |
+| 15 vs 14, or a different contract | Refused before signing | Code |
+| 100 reserved, 80 promised, then 21 more | Blocked, also after restart | Code |
+| Two separate 15 payments to one person | Both settled | Code, testnet |
+| Duplicate request, edited amount | No new debit | Code |
+| Wrong hand | Refused, nothing sent | Browser, with drawn hands |
+| Open without a fist | Not accepted | Code |
+| Poor light, hand too far, blurred | Asks again | Code |
+| Lost reply after signing, app killed | Money stays set aside, same payment is retried | Code |
+| Same payment sent to the contract twice | Paid once | Code, testnet |
+| Copied phone promises the same money twice | First claim paid, second refused and recorded, `c72d34e1…` | Testnet |
+| Take money back early | Refused | Code, testnet |
+| Take money back after the wait | Paid | Code, testnet, on a copy of the contract with a 5-second wait |
+| Find, connect and pay over Bluetooth with Wi-Fi and mobile data off | Pass, transaction [`fa9832c1…`](https://stellar.expert/explorer/testnet/tx/fa9832c1f1cfbfd5c8fda8c9b39ceb2a5574428bb44111c942747ed4adb14cbf) | Emulator, with a drawn hand |
+| Phone PIN asked before paying | Pass, one payment | Emulator |
+| Camera reader starts inside the app with no internet needed for its files | Pass, it opened the camera and asked for a palm ([picture](android-camera/04-camera-reader.png)) | Emulator with Google's Android 14 image. The plain Android image cannot open a camera in any web page |
+| Camera finds an open hand | 125 of 125 sample photos | Google's sample photos, not a live person |
+| Camera finds a fist | 20 of 24 sample photos | Same |
+| Whole palm teaching from a camera feed | Pass | Chrome, with a video made from still photos |
+
+**Not tested:** real phones, live hands, a photo held up to the camera, a replayed palm code from a dishonest receiver, false accepts and rejects across people, iPhone, TalkBack and VoiceOver, connection times, Bluetooth being switched off or refused halfway.
