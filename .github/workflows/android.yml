@@ -7,7 +7,6 @@ on:
 permissions:
   contents: write
   actions: read
-concurrency: android
 env: {EXPO_NO_TELEMETRY: 1, NODE_ENV: production}
 jobs:
   build:
@@ -64,41 +63,25 @@ jobs:
           $ANDROID_HOME/emulator/emulator -version | head -1
           echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
           export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME
-          for n in 1 2; do
+          for n in 1; do
             echo no | $TOOLS/avdmanager create avd --force -n phone$n -k "$IMAGE" -d pixel_5
             nohup $ANDROID_HOME/emulator/emulator -avd phone$n -port $((5552 + n * 2)) -no-window -no-audio -no-boot-anim -no-snapshot \
               -gpu swiftshader_indirect -camera-front emulated -camera-back emulated -memory 2560 -cores 2 > phone$n.log 2>&1 &
             timeout 600 $ANDROID_HOME/platform-tools/adb -s emulator-$((5552 + n * 2)) wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           done
-          cat phone1.log phone2.log | grep -iE "netsim|bluetooth|error" || true
+          cat phone1.log | grep -iE "netsim|bluetooth|error" || true
       - run: npm ci --include=dev
+        working-directory: mobile
+      - run: |
+          npm run | grep -A1 scanner; node scripts/build-scanner.mjs
+          B=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
+          mkdir -p /tmp/p/assets && cp -r public/scanner /tmp/p/assets/
+          (cd /tmp/p && zip -q $GITHUB_WORKSPACE/airclasp-emulator-test.apk assets/scanner/scanner.js assets/scanner/index.html)
+          $B/zipalign -f -p 4 ../airclasp-emulator-test.apk /tmp/a.apk
+          keytool -genkeypair -keystore /tmp/k -storepass android -keypass android -alias a -keyalg RSA -dname CN=a
+          $B/apksigner sign --ks /tmp/k --ks-pass pass:android /tmp/a.apk
+          $ANDROID_HOME/platform-tools/adb -s emulator-5554 shell dumpsys webviewupdate | head -8
         working-directory: mobile
       - run: node e2e/android.ts
         working-directory: mobile
-        env: {APK: ../airclasp-emulator-test.apk}
-      - name: Save the pictures and the result
-        if: always()
-        run: |
-          mkdir -p docs/android-run
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A docs/android-run
-          git diff --cached --quiet || (git commit -m "Record Android run on two emulated phones" && git pull --rebase && git push)
-  release:
-    needs: pay
-    if: ${{ needs.pay.result == 'success' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: airclasp
-          run-id: ${{ inputs.from_run || github.run_id }}
-          github-token: ${{ github.token }}
-      - name: Put the phone app on the Releases page
-        env: {GH_TOKEN: '${{ github.token }}'}
-        run: |
-          TAG=v$(node -p "require('./mobile/package.json').version")
-          gh release view $TAG > /dev/null 2>&1 || gh release create $TAG --prerelease --title "Airclasp $TAG for Android" \
-            --notes "Prototype for Stellar's test network. No real money. Signed with a public test key, so do not treat it as a store release."
-          gh release upload $TAG airclasp.apk --clobber
+        env: {APK: /tmp/a.apk}

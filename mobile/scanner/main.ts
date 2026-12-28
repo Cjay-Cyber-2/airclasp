@@ -16,6 +16,12 @@ const outline = document.querySelector('canvas')!
 const work = document.createElement('canvas')
 const workContext = work.getContext('2d', {willReadFrequently: true})!
 
+const began = performance.now()
+function note(text: string) { document.title += ` | ${Math.round((performance.now() - began) / 1000)}s ${text}` }
+addEventListener('error', event => note(`error ${event.message}`))
+addEventListener('unhandledrejection', event => note(`rejected ${event.reason}`))
+for (const level of ['error', 'warn', 'log'] as const) { const old = console[level]; console[level] = (...all: unknown[]) => { note(`${level} ${all.join(' ').slice(0, 90)}`); old(...all) } }
+
 function tell(message: unknown) {
   const text = JSON.stringify(message)
   const native = (window as NativeWindow).ReactNativeWebView
@@ -38,6 +44,7 @@ function load(path: string): Promise<ArrayBuffer> {
 async function openModel(): Promise<HandLandmarker> {
   const [script, binary, model] = await Promise.all(
     ['vision_wasm_internal.js', 'vision_wasm_internal.wasm', 'hand_landmarker.task'].map(load))
+  note('files loaded')
   const url = (data: ArrayBuffer, type: string) => URL.createObjectURL(new Blob([data], {type}))
   return HandLandmarker.createFromOptions({
     wasmLoaderPath: url(script, 'text/javascript'), wasmBinaryPath: url(binary, 'application/wasm'),
@@ -53,13 +60,16 @@ async function openCamera() {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: false, video: {facingMode: facing, width: {ideal: 1280}, height: {ideal: 960}},
   })
+  note('camera granted')
   addEventListener('pagehide', () => stream.getTracks().forEach(track => track.stop()))
   video.srcObject = stream
   const actual = stream.getVideoTracks()[0].getSettings().facingMode
   const mirrored = (actual ?? facing) !== 'environment'
   video.classList.toggle('mirror', mirrored)
   outline.classList.toggle('mirror', mirrored)
+  note('playing')
   await video.play()
+  note('played')
 }
 
 function pixels() {
@@ -73,7 +83,7 @@ function pixels() {
 }
 
 async function run() {
-  await Promise.all([openCamera(), openModel()]).then(([, landmarker]) => {
+  await Promise.all([openCamera(), openModel().then(m => { note('model ready'); return m })]).then(([, landmarker]) => {
     tell({type: 'ready'})
     const machine = new ScanMachine(mode)
     let last = ''
@@ -108,6 +118,7 @@ async function run() {
 }
 
 run().catch((error: unknown) => {
+  note(`failed ${error}`)
   const name = error instanceof DOMException ? error.name : ''
   const reason = name === 'NotAllowedError' ? 'denied' : name === 'NotFoundError' ? 'missing'
     : name === 'NotReadableError' ? 'busy' : 'failed'

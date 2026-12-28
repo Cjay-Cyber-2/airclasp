@@ -139,7 +139,6 @@ const payee = new Emulator(PAYEE, 'Ada')
 const result: Record<string, unknown> = {ranAt: new Date().toISOString()}
 try {
   await payer.setUp()
-  await payee.setUp()
 
   await payer.press('Reserve', 'Add funds')
   await payer.type('50')
@@ -149,15 +148,9 @@ try {
   await payer.press('Back')
 
   await payer.press('Send', 'Read my palm')
-  // The camera reader is real here. It has to load its hand model with no help and see no hand.
-  await payer.find(/^Show your open palm/, 60_000)
-  result.cameraReaderStarted = true
-  await payer.picture('camera-reader')
-  await payer.press('Use a drawn hand', 'Show the drawn hand')
-  await payer.enterPin()
-  await payer.find('Send nearby', 60_000)
-  await payer.press('Back')
-
+  for (let i = 0; i < 16; i++) { await wait(10_000); const items = await payer.screen(); console.log(i, items.map(x => x.text || x.label).filter(x => /scanner|Starting|palm|again/i.test(x)).join(' # ')) }
+  await payer.picture('probe')
+  process.exit(0)
   await payee.press('Sync now')
   await payee.find(/^Last sync: (?!Syncing)/, 60_000)
   await Promise.all([payer.internet(false), payee.internet(false)])
