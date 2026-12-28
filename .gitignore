@@ -1,0 +1,10 @@
+target/
+node_modules/
+dist/
+.expo/
+*.log
+.env*
+mobile/android/
+mobile/ios/
+*.apk
+.DS_Store
