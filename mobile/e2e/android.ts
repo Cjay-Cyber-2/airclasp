@@ -88,6 +88,8 @@ class Emulator {
   }
 
   async install() {
+    // Fewer pixels, because these phones draw without a graphics card.
+    await this.sh('wm size 720x1560; wm density 280')
     await this.sh('for s in window_animation_scale transition_animation_scale animator_duration_scale; do settings put global $s 0; done')
     await this.sh('input keyevent 224; wm dismiss-keyguard')
     await wait(1500)
@@ -108,8 +110,12 @@ class Emulator {
     await this.find('Get started', 150_000)
     await this.picture(`${this.name}-welcome`)
     await this.press('Get started', /^Your name$/)
+    await wait(1500)
     await this.sh(`input text ${this.name}`)
-    await this.sh('input keyevent 66')
+    await this.find(this.name)
+    await this.sh('input keyevent 4')
+    await wait(1000)
+    await this.press('Create test wallet')
     await this.find('Offline reserve', 180_000)
     await this.picture(`${this.name}-home`)
   }
@@ -119,7 +125,8 @@ const payer = new Emulator(PAYER, 'Cjay')
 const payee = new Emulator(PAYEE, 'Ada')
 const result: Record<string, unknown> = {ranAt: new Date().toISOString()}
 try {
-  await Promise.all([payer.setUp(), payee.setUp()])
+  await payer.setUp()
+  await payee.setUp()
 
   await payer.press('Reserve', 'Add funds')
   await payer.type('50')
@@ -183,7 +190,7 @@ try {
 } finally {
   writeFileSync(`${SHOTS}/result.json`, JSON.stringify(result, null, 2) + '\n')
   for (const phone of [payer, payee]) {
-    const log = await phone.adb('logcat', '-d', '-v', 'time', 'ReactNativeJS:V', 'AndroidRuntime:E', 'BluetoothGatt:D', 'BluetoothGattServer:D', 'BtGatt:D', 'chromium:I', '*:S').catch(String)
+    const log = await phone.adb('logcat', '-d', '-v', 'time', 'ReactNativeJS:V', 'BluetoothGatt:D', 'BluetoothGattServer:D', 'BtGatt:D', 'chromium:I', '*:S').catch(String)
     console.log(`--- ${phone.name}\n${log.split('\n').slice(-60).join('\n')}`)
   }
 }
