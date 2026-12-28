@@ -1,4 +1,8 @@
 {
-  "ranAt": "2026-12-28T18:40:28.992Z",
-  "failed": "Error: Cjay: did not see /^Show your open palm/. On screen: Airclasp | TESTNET | Open your palm | Three looks at the same palm | Airclasp palm scanner | Unable to play media. | Use a drawn hand | Use a drawn hand | Starting the camera · 0 of 3 | Cancel | Cancel"
+  "ranAt": "2026-12-28T19:27:25.537Z",
+  "bothOffline": true,
+  "connectedOverBluetooth": true,
+  "paidOffline": true,
+  "settled": true,
+  "tx": "fa9832c1f1cfbfd5c8fda8c9b39ceb2a5574428bb44111c942747ed4adb14cbf"
 }
