@@ -3,7 +3,7 @@
 //   APK=app.apk PAYER=emulator-5554 PAYEE=emulator-5556 node e2e/android.ts
 import assert from 'node:assert/strict'
 import {execFile} from 'node:child_process'
-import {mkdirSync, writeFileSync} from 'node:fs'
+import {mkdirSync, rmSync, writeFileSync} from 'node:fs'
 import {setTimeout as wait} from 'node:timers/promises'
 import {promisify} from 'node:util'
 
@@ -11,6 +11,7 @@ const run = promisify(execFile)
 const {APK, PAYER = 'emulator-5554', PAYEE = 'emulator-5556', SHOTS = 'e2e/shots'} = process.env
 const APP = 'app.airclasp'
 const PIN = '1234'
+rmSync(SHOTS, {recursive: true, force: true})
 mkdirSync(SHOTS, {recursive: true})
 
 type Item = {text: string; label: string; enabled: boolean; kind: string; x: number; y: number}
@@ -94,12 +95,17 @@ class Emulator {
     await this.sh('cmd bluetooth_manager enable || svc bluetooth enable')
     await this.adb('install', '-r', '-g', APK!)
     await this.adb('logcat', '-c')
-    await this.sh(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1`)
+    // An emulator that has only just started can drop the first launch.
+    for (let tries = 0; tries < 5; tries++) {
+      await this.sh(`am start -W -n ${APP}/.MainActivity`)
+      await wait(3000)
+      if ((await this.sh('dumpsys activity activities | grep -m1 ResumedActivity || true')).includes(APP)) return
+    }
   }
 
   async setUp() {
     await this.install()
-    await this.find('Get started', 90_000)
+    await this.find('Get started', 150_000)
     await this.picture(`${this.name}-welcome`)
     await this.press('Get started', /^Your name$/)
     await this.sh(`input text ${this.name}`)
