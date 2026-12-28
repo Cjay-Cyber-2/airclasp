@@ -72,7 +72,7 @@ jobs:
           for port in 5554 5556; do
             timeout 600 $ANDROID_HOME/platform-tools/adb -s emulator-$port wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           done
-          tail -5 phone*.log
+          cat phone1.log phone2.log | grep -iE "netsim|bluetooth|error" || true
       - run: node e2e/android.ts
         working-directory: mobile
         env: {APK: ../airclasp-emulator-test.apk}
