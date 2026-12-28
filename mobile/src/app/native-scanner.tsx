@@ -8,6 +8,8 @@ import {hearScanner} from './scanner-messages.ts'
 
 /** The palm reader page, packed inside the app. It works with no internet. */
 const PAGE = 'file:///android_asset/scanner/index.html'
+/** An old web view or a stuck camera says nothing at all, so silence has to become an error. */
+const START_LIMIT_MS = 45_000
 
 export function NativeScanner(props: ScannerProps) {
   const [allowed, setAllowed] = useState(false)
@@ -17,6 +19,12 @@ export function NativeScanner(props: ScannerProps) {
     void Camera.requestCameraPermissionsAsync().then(({granted}) =>
       granted ? setAllowed(true) : latest.current.onError('denied'))
   }, [])
+  const [started, setStarted] = useState(false)
+  useEffect(() => {
+    if (!allowed || started) return
+    const timer = setTimeout(() => latest.current.onError('failed'), START_LIMIT_MS)
+    return () => clearTimeout(timer)
+  }, [allowed, started])
   if (!allowed) return null
   return (
     <WebView
@@ -24,7 +32,10 @@ export function NativeScanner(props: ScannerProps) {
       originWhitelist={['file://*']} onShouldStartLoadWithRequest={({url}) => url.startsWith(PAGE)}
       allowFileAccess allowFileAccessFromFileURLs allowUniversalAccessFromFileURLs
       mediaPlaybackRequiresUserAction={false} mediaCapturePermissionGrantType="grant"
-      onMessage={({nativeEvent}) => hearScanner(nativeEvent.data, latest.current)}
+      onMessage={({nativeEvent}) => {
+        setStarted(true)
+        hearScanner(nativeEvent.data, latest.current)
+      }}
       onError={() => latest.current.onError('failed')} onRenderProcessGone={() => latest.current.onError('failed')}
     />
   )

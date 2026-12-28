@@ -1,5 +1,6 @@
 // Drives the Android test build on two emulators that share a virtual Bluetooth radio.
 // Everything is real except the hand, which is drawn: Bluetooth, secure storage, screen lock, Stellar testnet.
+//   CHECK=camera uses one emulator and stops once the app's camera palm reader is looking for a hand.
 //   APK=app.apk PAYER=emulator-5554 PAYEE=emulator-5556 node e2e/android.ts
 import assert from 'node:assert/strict'
 import {execFile} from 'node:child_process'
@@ -10,7 +11,7 @@ import {rpc, scValToNative} from '@stellar/stellar-sdk'
 import deployment from '../src/deployment.json' with {type: 'json'}
 
 const run = promisify(execFile)
-const {APK, PAYER = 'emulator-5554', PAYEE = 'emulator-5556', SHOTS = 'e2e/shots'} = process.env
+const {APK, PAYER = 'emulator-5554', PAYEE = 'emulator-5556', SHOTS = 'e2e/shots', CHECK = 'pay'} = process.env
 const APP = 'app.airclasp'
 const PIN = '1234'
 rmSync(SHOTS, {recursive: true, force: true})
@@ -136,23 +137,9 @@ async function paidTransaction(suffix: string, amount: bigint) {
 
 const payer = new Emulator(PAYER, 'Cjay')
 const payee = new Emulator(PAYEE, 'Ada')
+const phones = CHECK === 'pay' ? [payer, payee] : [payer]
 const result: Record<string, unknown> = {ranAt: new Date().toISOString()}
-try {
-  await payer.setUp()
-  await payee.setUp()
-
-  await payer.press('Reserve', 'Add funds')
-  await payer.type('50')
-  await payer.press('Set aside')
-  await payer.find('Ready without internet', 120_000)
-  await payer.picture('reserve')
-  await payer.press('Back')
-
-  await payer.press('Send', 'Read my palm')
-  // The camera reader is real here. It has to load its hand model with no help and see no hand.
-  await payer.find(/^Show your open palm/, 60_000)
-  result.cameraReaderStarted = true
-  await payer.picture('camera-reader')
+async function pay() {
   await payer.press('Use a drawn hand', 'Show the drawn hand')
   await payer.enterPin()
   await payer.find('Send nearby', 60_000)
@@ -198,15 +185,35 @@ try {
   result.settled = true
   result.tx = await paidTransaction(payeeSuffix, 150_000_000n)
   console.log('Two Android phones paid over Bluetooth, offline, and it settled on Stellar.')
+}
+
+try {
+  await payer.setUp()
+  if (CHECK === 'pay') await payee.setUp()
+
+  await payer.press('Reserve', 'Add funds')
+  await payer.type('50')
+  await payer.press('Set aside')
+  await payer.find('Ready without internet', 120_000)
+  await payer.picture('reserve')
+  await payer.press('Back')
+
+  await payer.press('Send', 'Read my palm')
+  if (CHECK === 'camera') {
+    // The reader is real here. It has to open the camera, load its hand model and see no hand.
+    await payer.find(/^Show your open palm/, 90_000)
+    result.cameraReaderStarted = true
+    await payer.picture('camera-reader')
+  } else await pay()
 } catch (error) {
   result.failed = String(error)
-  await Promise.all([payer, payee].map(phone => phone.picture(`failure-${phone.name}`).catch(() => {})))
+  await Promise.all(phones.map(phone => phone.picture(`failure-${phone.name}`).catch(() => {})))
   throw error
 } finally {
   writeFileSync(`${SHOTS}/result.json`, JSON.stringify(result, null, 2) + '\n')
-  for (const phone of [payer, payee]) {
+  for (const phone of phones) {
     const log = await phone.adb('logcat', '-d', '-v', 'time', 'ReactNativeJS:V', 'BluetoothGatt:D', 'BluetoothGattServer:D', 'BtGatt:D', 'chromium:I', '*:S').catch(String)
     console.log(`--- ${phone.name}\n${log.split('\n').slice(-60).join('\n')}`)
   }
 }
-assert.ok(result.settled)
+assert.ok(result.settled || result.cameraReaderStarted)
