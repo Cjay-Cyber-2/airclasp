@@ -1,6 +1,7 @@
 {
   "name": "airclasp",
   "private": true,
+  "engines": {"node": ">=22.18"},
   "scripts": {
     "demo": "npm --prefix mobile install --no-audit --no-fund && npm --prefix mobile run demo"
   }
