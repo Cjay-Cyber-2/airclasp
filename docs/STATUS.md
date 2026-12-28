@@ -1,0 +1,2 @@
+# Handoff · foundation
+Approved brand and product flow documented. Vector and raster assets prepared. No device tests or live funds. Next build the isolated amount and request checks, then an iOS ↔ Android BLE request/acknowledgment spike. Validate camera matching separately. Resolve reserve trust and recovery policies before enabling signed payments. Continue with native screens, Testnet contract and end-to-end acceptance in docs/TESTS.md. Keep the demo honest about provisional receipts.
