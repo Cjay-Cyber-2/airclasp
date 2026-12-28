@@ -46,6 +46,12 @@ class Emulator {
       // A slow emulator sometimes says that another app is not responding.
       const nag = items.find(item => item.text === 'Wait')
       if (nag) await this.tap(nag)
+      if (items.some(item => item.label === 'Device locked')) {
+        await this.sh('input keyevent 224; wm dismiss-keyguard')
+        await wait(1000)
+        await this.sh(`input text ${PIN}; input keyevent 66`)
+        await wait(1000)
+      }
       const found = items.find(item => fits(item.label) || fits(item.text))
       if (found) return found
       await wait(300)
@@ -82,6 +88,8 @@ class Emulator {
 
   async install() {
     await this.sh('for s in window_animation_scale transition_animation_scale animator_duration_scale; do settings put global $s 0; done')
+    await this.sh('input keyevent 224; wm dismiss-keyguard')
+    await wait(1500)
     await this.sh(`locksettings set-pin ${PIN} || true; svc power stayon true; settings put system screen_off_timeout 1800000`)
     await this.sh('cmd bluetooth_manager enable || svc bluetooth enable')
     await this.adb('install', '-r', '-g', APK!)
