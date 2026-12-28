@@ -61,17 +61,25 @@ const listing = ({overdrafts, reserve}: RawListing): ReserveListing => ({
 /** Every call the app makes to Stellar. Nothing here is needed while paying offline. */
 export class Chain {
   readonly network: Network
-  readonly server: rpc.Server
+  readonly #server: rpc.Server
+  readonly #online: () => boolean
   readonly #contract: Contract
   readonly asset: Asset
   #queue: Promise<unknown> = Promise.resolve()
 
-  constructor(network: Network) {
+  constructor(network: Network, online: () => boolean = () => true) {
     this.network = network
-    this.server = new rpc.Server(network.rpcUrl, {allowHttp: network.rpcUrl.startsWith('http://')})
+    this.#online = online
+    this.#server = new rpc.Server(network.rpcUrl, {allowHttp: network.rpcUrl.startsWith('http://')})
     this.#contract = new Contract(network.contract)
     const [name, issuer] = network.asset.split(':')
     this.asset = new Asset(name, issuer)
+  }
+
+  /** Every request goes through here, so a phone with its internet off cannot reach Stellar. */
+  get server(): rpc.Server {
+    if (!this.#online()) throw new ChainError('This needs the internet. Turn it on and try again')
+    return this.#server
   }
 
   txUrl(hash: string) { return `${this.network.explorerUrl}/tx/${hash}` }

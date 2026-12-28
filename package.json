@@ -1,0 +1,7 @@
+{
+  "name": "airclasp",
+  "private": true,
+  "scripts": {
+    "demo": "npm --prefix mobile install --no-audit --no-fund && npm --prefix mobile run demo"
+  }
+}

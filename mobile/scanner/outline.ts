@@ -37,7 +37,7 @@ export function drawOutline(canvas: HTMLCanvasElement, points: Point[] | null, w
   context.drawImage(layer, 0, 0)
 }
 
-function fillHand(context: CanvasRenderingContext2D, points: Point[], scale: number, grow: number) {
+export function fillHand(context: CanvasRenderingContext2D, points: Point[], scale: number, grow: number) {
   context.fillStyle = context.strokeStyle = '#fff'
   context.lineJoin = context.lineCap = 'round'
   context.lineWidth = Math.max(1, scale * 0.3 + grow)
