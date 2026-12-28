@@ -104,3 +104,6 @@ Every transaction from our test run is in [docs/testnet-run.json](docs/testnet-r
 [Product](docs/PRD.md) · [Interface and motion](docs/DESIGN.md) · [Trust and architecture](docs/ARCHITECTURE.md) · [Tests and results](docs/TESTS.md) · [Current status](docs/STATUS.md) · [Asset guide](design/README.md)
 
 Hand finding uses Google's [MediaPipe](https://ai.google.dev/edge/mediapipe) hand model (Apache 2.0). Text is set in [Inter](https://rsms.me/inter/) (OFL).
+
+## Licence
+Airclasp is open source under the [MIT licence](LICENSE).
