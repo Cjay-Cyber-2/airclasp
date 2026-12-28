@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "REED",
-    "slug": "reed",
+    "name": "Airclasp",
+    "slug": "airclasp",
     "version": "0.1.0",
     "icon": "../assets/icons/icon.png",
     "ios": { "icon": "../assets/icons/icon.png" },
