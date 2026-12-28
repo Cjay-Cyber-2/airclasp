@@ -1,0 +1,3 @@
+<video id=v muted playsinline autoplay></video><script>
+const t0=Date.now(),l=x=>console.log((Date.now()-t0)+'ms '+x);l('secure '+isSecureContext+' '+origin);
+navigator.mediaDevices.getUserMedia({video:true}).then(s=>{l('camera ok '+JSON.stringify(s.getVideoTracks()[0].getSettings()));v.srcObject=s;v.onplaying=()=>l('playing '+v.videoWidth+'x'+v.videoHeight)},e=>l('camera '+e))</script>

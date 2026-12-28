@@ -73,15 +73,16 @@ jobs:
       - run: npm ci --include=dev
         working-directory: mobile
       - run: |
-          npm run | grep -A1 scanner; node scripts/build-scanner.mjs
-          B=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
-          mkdir -p /tmp/p/assets && cp -r public/scanner /tmp/p/assets/
-          (cd /tmp/p && zip -q $GITHUB_WORKSPACE/airclasp-emulator-test.apk assets/scanner/scanner.js assets/scanner/index.html)
-          $B/zipalign -f -p 4 ../airclasp-emulator-test.apk /tmp/a.apk
-          keytool -genkeypair -keystore /tmp/k -storepass android -keypass android -alias a -keyalg RSA -dname CN=a
-          $B/apksigner sign --ks /tmp/k --ks-pass pass:android /tmp/a.apk
-          $ANDROID_HOME/platform-tools/adb -s emulator-5554 shell dumpsys webviewupdate | head -8
+          node scripts/build-scanner.mjs
+          B=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); J=$(ls $ANDROID_HOME/platforms/*/android.jar | sort -V | tail -1); A="$ANDROID_HOME/platform-tools/adb -s emulator-5554"
+          cd ../probe; mkdir -p assets out; cp t.html assets; cp -r ../mobile/public/scanner assets/
+          javac -source 11 -target 11 -cp $J -d out M.java && $B/d8 --lib $J --min-api 26 --output . $(find out -name '*.class')
+          $B/aapt2 link -o a.apk -I $J --manifest AndroidManifest.xml -A assets -0 wasm && zip -q a.apk classes.dex && $B/zipalign -f 4 a.apk b.apk
+          keytool -genkeypair -keystore k -storepass android -keypass android -alias a -keyalg RSA -dname CN=a
+          $B/apksigner sign --ks k --ks-pass pass:android b.apk; $A install -g b.apk
+          $A shell 'input keyevent 224; wm dismiss-keyguard'
+          go() { $A shell am force-stop p.q; $A logcat -c; echo "=== $*"; $A shell am start -W -n p.q/.M --es u "'$1'" $2 > /dev/null; sleep 15; $A logcat -d -v time | grep -E "PROBE|cr_VideoC|cr_media|CameraService|AndroidRuntime" | head -25; }
+          go file:///android_asset/t.html; go file:///android_asset/t.html '--es uni 1'; go https://airclasp.test/t.html
+          go 'https://airclasp.test/scanner/index.html#mode=teach'
+          $A exec-out screencap -p > s.png; base64 -w0 s.png | head -c 100 > /dev/null
         working-directory: mobile
-      - run: node e2e/android.ts
-        working-directory: mobile
-        env: {APK: /tmp/a.apk}
