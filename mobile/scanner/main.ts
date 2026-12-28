@@ -57,6 +57,8 @@ async function openModel(): Promise<HandLandmarker> {
 
 async function openCamera() {
   if (!navigator.mediaDevices) throw new DOMException('No camera here', 'NotFoundError')
+  note('devices ' + (await navigator.mediaDevices.enumerateDevices()).map(d => d.kind + ':' + d.label).join(','))
+  navigator.mediaDevices.getUserMedia({video: true}).then(() => note('plain ok'), e => note(`plain ${e}`))
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: false, video: {facingMode: facing, width: {ideal: 1280}, height: {ideal: 960}},
   })

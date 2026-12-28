@@ -148,8 +148,10 @@ try {
   await payer.press('Back')
 
   await payer.press('Send', 'Read my palm')
-  for (let i = 0; i < 16; i++) { await wait(10_000); const items = await payer.screen(); console.log(i, items.map(x => x.text || x.label).filter(x => /scanner|Starting|palm|again/i.test(x)).join(' # ')) }
+  for (let i = 0; i < 5; i++) { await wait(10_000); const items = await payer.screen(); console.log(i, items.map(x => x.text || x.label).filter(x => /scanner|Starting|palm|again/i.test(x)).join(' # ')) }
   await payer.picture('probe')
+  console.log((await payer.adb('logcat', '-d', '-v', 'time')).split('\n').filter(l => /camera|cr_|webview|chromium|VideoCapture|permission/i.test(l)).slice(-150).join('\n'))
+  console.log(await payer.sh('dumpsys media.camera | head -60'))
   process.exit(0)
   await payee.press('Sync now')
   await payee.find(/^Last sync: (?!Syncing)/, 60_000)
