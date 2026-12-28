@@ -41,7 +41,8 @@ jobs:
     needs: build
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
+    strategy: {fail-fast: false, matrix: {image: [android-34;default, android-34;google_apis, android-35;google_apis, android-30;google_apis, android-36;google_apis]}}
     env: {SHOTS: ../docs/android-run}
     steps:
       - uses: actions/checkout@v4
@@ -58,7 +59,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           nproc; free -g
           TOOLS=$ANDROID_HOME/cmdline-tools/latest/bin
-          IMAGE='system-images;android-34;default;x86_64'
+          IMAGE='system-images;${{ matrix.image }};x86_64'
           yes | $TOOLS/sdkmanager --install emulator platform-tools "$IMAGE" > /dev/null
           $ANDROID_HOME/emulator/emulator -version | head -1
           echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
@@ -81,8 +82,8 @@ jobs:
           keytool -genkeypair -keystore k -storepass android -keypass android -alias a -keyalg RSA -dname CN=a
           $B/apksigner sign --ks k --ks-pass pass:android b.apk; $A install -g b.apk
           $A shell 'input keyevent 224; wm dismiss-keyguard'
-          go() { $A shell am force-stop p.q; $A logcat -c; echo "=== $*"; $A shell am start -W -n p.q/.M --es u "'$1'" $2 > /dev/null; sleep 15; $A logcat -d -v time | grep -E "PROBE|cr_VideoC|cr_media|CameraService|AndroidRuntime" | head -25; }
-          go file:///android_asset/t.html; go file:///android_asset/t.html '--es uni 1'; go https://airclasp.test/t.html
-          go 'https://airclasp.test/scanner/index.html#mode=teach'
+          go() { $A shell am force-stop p.q; $A logcat -c; echo "=== $*"; $A shell am start -W -n p.q/.M --es u "'$1'" $2 > /dev/null; sleep 25; $A logcat -d -v time | grep -iE 'PROBE|cr_|chromium|Camera|AndroidRuntime' | cut -c1-260 | tail -40; }
+          $A shell 'dumpsys webviewupdate | grep Current; dumpsys package p.q | grep CAMERA'; go file:///android_asset/t.html '--es uni 1' && go https://airclasp.test/t.html
+          go 'https://airclasp.test/scanner/index.html#mode=enroll'
           $A exec-out screencap -p > s.png; base64 -w0 s.png | head -c 100 > /dev/null
         working-directory: mobile
