@@ -52,10 +52,10 @@ internal class PayerRadio(
   private var scanning = false
 
   fun startScan() {
-    val adapter = manager.adapter
-    if (adapter?.isEnabled != true) throw RadioException("Turn on Bluetooth and try again")
+    // The scanner is missing while Bluetooth is off.
+    val scanner = manager.adapter?.bluetoothLeScanner ?: throw RadioException("Turn on Bluetooth and try again")
     if (scanning) return
-    adapter.bluetoothLeScanner.startScan(
+    scanner.startScan(
       listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(SERVICE)).build()),
       ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), scan)
     scanning = true
