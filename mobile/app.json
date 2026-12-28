@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "REED",
+    "slug": "reed",
+    "version": "0.1.0",
+    "icon": "../assets/icons/icon.png",
+    "ios": { "icon": "../assets/icons/icon.png" },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "../assets/icons/adaptive.png",
+        "monochromeImage": "../assets/icons/monochrome.png",
+        "backgroundColor": "#1B191A"
+      }
+    }
+  }
+}
