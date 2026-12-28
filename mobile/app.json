@@ -4,13 +4,67 @@
     "slug": "airclasp",
     "version": "0.1.0",
     "icon": "../assets/icons/icon.png",
-    "ios": { "icon": "../assets/icons/icon.png" },
+    "ios": {
+      "icon": "../assets/icons/icon.png",
+      "bundleIdentifier": "app.airclasp"
+    },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "../assets/icons/adaptive.png",
         "monochromeImage": "../assets/icons/monochrome.png",
         "backgroundColor": "#1B191A"
-      }
-    }
+      },
+      "package": "app.airclasp",
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "platforms": [
+      "android",
+      "ios",
+      "web"
+    ],
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#1B191A",
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "../assets/icons/icon.png"
+    },
+    "plugins": [
+      "./plugins/with-scanner.cjs",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Airclasp looks at your open palm to approve a payment. No picture is kept.",
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-secure-store",
+      "expo-local-authentication",
+      "expo-sqlite",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "../assets/icons/splash.png",
+          "backgroundColor": "#1B191A",
+          "imageWidth": 180
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ]
+    ]
   }
 }

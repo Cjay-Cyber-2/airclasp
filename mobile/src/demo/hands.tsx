@@ -1,10 +1,11 @@
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useRef} from 'react'
 import {View} from 'react-native'
 import {drawOutline, fillHand} from '../../scanner/outline.ts'
 import {hearScanner} from '../app/scanner-messages.ts'
 import type {ScannerProps} from '../screens/context.ts'
 import {Button, Text} from '../ui/parts.tsx'
-import {FRAME_MS, SIZE, drawnFrame, newScan, type DrawnFrame} from './drawn-frames.ts'
+import {SIZE, type DrawnFrame} from './drawn-frames.ts'
+import {useDrawnHand} from './use-drawn-hand.ts'
 
 /** The real palm reader, using this computer's camera. */
 export function CameraHand(props: ScannerProps) {
@@ -22,33 +23,14 @@ export function CameraHand(props: ScannerProps) {
     style={{border: 0, width: '100%', height: '100%', position: 'absolute', inset: 0}}/>
 }
 
-const ACTIONS = {enroll: 'Show the drawn hand', grab: 'Show it, then close it', release: 'Show the fist, then open it'}
-
 /** A drawn hand for people without a camera. Same reader rules, clearly labelled. */
-export function DrawnHand({person, mode, onHint, onPalms}: ScannerProps & {person: number}) {
+export function DrawnHand(props: ScannerProps & {person: number}) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [shown, setShown] = useState(false)
-  const latest = useRef({onHint, onPalms})
-  latest.current = {onHint, onPalms}
-  useEffect(() => {
-    if (!shown) return latest.current.onHint(mode === 'release' ? 'show-fist' : 'show-palm', 0)
-    const scan = newScan(mode)
-    let index = 0
-    const timer = setInterval(() => {
-      const frame = drawnFrame(mode, person, index++)
-      paint(canvas.current!, frame, index / 12)
-      const {hint, captured, palms} = scan(frame)
-      latest.current.onHint(hint, captured)
-      if (!palms) return
-      clearInterval(timer)
-      latest.current.onPalms(palms, true)
-    }, FRAME_MS)
-    return () => clearInterval(timer)
-  }, [shown, mode, person])
+  const {shown, action, show} = useDrawnHand(props, (frame, index) => paint(canvas.current!, frame, index / 12))
   return (
     <View style={{position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', gap: 12}}>
       <canvas ref={canvas} aria-hidden="true" style={{position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain'}}/>
-      {!shown && <Button label={ACTIONS[mode]} kind="primary" onPress={() => setShown(true)}/>}
+      {!shown && <Button label={action} kind="primary" onPress={show}/>}
       <Text kind="metadata" tone="muted" style={{position: 'absolute', top: 12, fontSize: 12}}>Simulated hand</Text>
     </View>
   )

@@ -1,0 +1,140 @@
+package expo.modules.airclaspradio
+
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothManager
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.exception.CodedException
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import java.util.UUID
+
+/** Both phones look for exactly these, so nothing else is mistaken for Airclasp. */
+internal val SERVICE: UUID = UUID.fromString("a17c1a50-5c1e-4b1d-9d6f-6f0a7c3e1b10")
+internal val TO_PAYEE: UUID = UUID.fromString("a17c1a51-5c1e-4b1d-9d6f-6f0a7c3e1b10")
+internal val TO_PAYER: UUID = UUID.fromString("a17c1a52-5c1e-4b1d-9d6f-6f0a7c3e1b10")
+internal val NOTIFY_SETTING: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+
+internal class RadioException(message: String) : CodedException(message)
+
+/** What the two halves of the radio tell the app. Always called on the main thread. */
+internal interface RadioEvents {
+  fun peer(id: String, name: String, suffix: String)
+  fun opened(link: String, packetSize: Int)
+  fun packet(link: String, bytes: ByteArray)
+  fun closed(link: String)
+  fun problem(reason: String)
+}
+
+/**
+ * Carries opaque packets between two phones over Bluetooth LE. The person being paid
+ * advertises and hosts the service. The payer scans and connects. It knows nothing about
+ * payments: encryption, framing and every rule live in TypeScript.
+ */
+@SuppressLint("MissingPermission")
+class AirclaspRadioModule : Module() {
+  private val main = Handler(Looper.getMainLooper())
+  private val events = object : RadioEvents {
+    override fun peer(id: String, name: String, suffix: String) =
+      sendEvent("onPeer", mapOf("id" to id, "name" to name, "suffix" to suffix))
+    override fun opened(link: String, packetSize: Int) =
+      sendEvent("onOpen", mapOf("link" to link, "packetSize" to packetSize))
+    override fun packet(link: String, bytes: ByteArray) =
+      sendEvent("onPacket", mapOf("link" to link, "hex" to bytes.toHex()))
+    override fun closed(link: String) = sendEvent("onClose", mapOf("link" to link))
+    override fun problem(reason: String) = sendEvent("onProblem", mapOf("reason" to reason))
+  }
+  private val context: Context
+    get() = appContext.reactContext ?: throw RadioException("The app is not ready")
+  private val manager: BluetoothManager
+    get() = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+  private val payee by lazy { PayeeRadio(context, manager, main, events) }
+  private val payer by lazy { PayerRadio(context, manager, main, events) }
+
+  override fun definition() = ModuleDefinition {
+    Name("AirclaspRadio")
+    Events("onPeer", "onOpen", "onPacket", "onClose", "onProblem")
+
+    Function("isOn") { manager.adapter?.isEnabled == true }
+
+    AsyncFunction("listen") { name: String, suffix: String, promise: Promise ->
+      run(promise) { payee.start(name, suffix) }
+    }
+    AsyncFunction("stopListening") { promise: Promise -> run(promise) { payee.stop() } }
+    AsyncFunction("find") { promise: Promise -> run(promise) { payer.startScan() } }
+    AsyncFunction("stopFinding") { promise: Promise -> run(promise) { payer.stopScan() } }
+    AsyncFunction("connect") { peer: String, promise: Promise -> run(promise) { payer.connect(peer) } }
+    AsyncFunction("send") { link: String, hex: String, promise: Promise ->
+      run(promise) { if (!payee.send(link, hex.fromHex())) payer.send(link, hex.fromHex()) }
+    }
+    AsyncFunction("close") { link: String, promise: Promise ->
+      run(promise) { if (!payee.close(link)) payer.close(link) }
+    }
+
+    OnDestroy {
+      main.post {
+        payee.shutDown()
+        payer.shutDown()
+      }
+    }
+  }
+
+  /** Bluetooth callbacks and app calls all land on one thread, so no state is shared across threads. */
+  private fun run(promise: Promise, action: () -> Any?) {
+    main.post {
+      try {
+        val result = action()
+        promise.resolve(if (result is String) result else null)
+      } catch (error: CodedException) {
+        promise.reject(error)
+      } catch (error: Exception) {
+        promise.reject(RadioException(error.message ?: "Bluetooth failed"))
+      }
+    }
+  }
+}
+
+internal fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
+internal fun String.fromHex() = chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+
+/** Packets go out strictly one after another, and a link closes only once they have left. */
+internal class Outbox(private val main: Handler, private val transmit: (ByteArray) -> Boolean, private val finish: () -> Unit) {
+  private val waiting = ArrayDeque<ByteArray>()
+  private var sending = false
+  private var closing = false
+
+  fun add(packet: ByteArray) {
+    if (closing) return
+    waiting.addLast(packet)
+    next()
+  }
+
+  fun sent() {
+    sending = false
+    next()
+  }
+
+  fun closeWhenEmpty() {
+    if (closing) return
+    closing = true
+    main.postDelayed({ finish() }, CLOSE_LIMIT_MS)
+    next()
+  }
+
+  private fun next() {
+    if (sending) return
+    val packet = waiting.removeFirstOrNull()
+    if (packet == null) {
+      if (closing) finish()
+      return
+    }
+    sending = true
+    if (!transmit(packet)) finish()
+  }
+
+  private companion object {
+    const val CLOSE_LIMIT_MS = 1_500L
+  }
+}

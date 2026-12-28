@@ -1,0 +1,76 @@
+import {requireNativeModule} from 'expo'
+import {getRandomBytes} from 'expo-crypto'
+import * as Lock from 'expo-local-authentication'
+import * as Network from 'expo-network'
+import * as SecureStore from 'expo-secure-store'
+import {Storage} from 'expo-sqlite/kv-store'
+import {PermissionsAndroid, Platform as Device, type Permission} from 'react-native'
+import {BluetoothRadio, type RadioModule} from './bluetooth-radio.ts'
+import type {Platform, Radio, SecretName, SecretStore} from './platform.ts'
+
+/** Secure storage keeps small entries, so a palm template is saved in pieces. The count goes last. */
+const PIECE = 1800
+const options = {keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY}
+const secrets: SecretStore = {
+  async get(name: SecretName) {
+    const count = Number(await SecureStore.getItemAsync(name, options) ?? 0)
+    if (!count) return null
+    const pieces = await Promise.all(Array.from({length: count}, (_, i) => SecureStore.getItemAsync(`${name}.${i}`, options)))
+    return pieces.includes(null) ? null : pieces.join('')
+  },
+  async set(name: SecretName, value: string) {
+    const pieces = value.match(new RegExp(`.{1,${PIECE}}`, 'gs'))!
+    for (const [i, piece] of pieces.entries()) await SecureStore.setItemAsync(`${name}.${i}`, piece, options)
+    await SecureStore.setItemAsync(name, String(pieces.length), options)
+  },
+}
+
+async function askForBluetooth(): Promise<boolean> {
+  const {BLUETOOTH_SCAN, BLUETOOTH_ADVERTISE, BLUETOOTH_CONNECT, ACCESS_FINE_LOCATION} = PermissionsAndroid.PERMISSIONS
+  const wanted: Permission[] = Number(Device.Version) >= 31
+    ? [BLUETOOTH_SCAN, BLUETOOTH_ADVERTISE, BLUETOOTH_CONNECT] : [ACCESS_FINE_LOCATION]
+  const answers = await PermissionsAndroid.requestMultiple(wanted)
+  return wanted.every(permission => answers[permission] === PermissionsAndroid.RESULTS.GRANTED)
+}
+
+const notOnIphone: Radio = {
+  simulated: false,
+  prepare: async () => { throw new Error('Nearby payments are only built for Android so far') },
+  listen: () => () => {},
+  find: () => () => {},
+  connect: async () => { throw new Error('Nearby payments are only built for Android so far') },
+}
+
+async function unlock(reason: string): Promise<boolean> {
+  if (await Lock.getEnrolledLevelAsync() === Lock.SecurityLevel.NONE) {
+    throw new Error('Set a PIN, pattern or fingerprint on this phone first. It guards every payment')
+  }
+  return (await Lock.authenticateAsync({promptMessage: reason, cancelLabel: 'Not now'})).success
+}
+
+export function nativePlatform(): Platform {
+  // Assume a connection until told otherwise. A wrong guess only means a failed sync.
+  let online = true
+  const listeners = new Set<() => void>()
+  const hear = (state: Network.NetworkState) => {
+    const next = state.isConnected !== false && state.isInternetReachable !== false
+    if (next === online) return
+    online = next
+    listeners.forEach(handler => handler())
+  }
+  Network.addNetworkStateListener(hear)
+  void Network.getNetworkStateAsync().then(hear)
+  return {
+    store: {get: key => Storage.getItemSync(key), set: (key, value) => Storage.setItemSync(key, value)},
+    secrets,
+    radio: Device.OS === 'android'
+      ? new BluetoothRadio(requireNativeModule<RadioModule>('AirclaspRadio'), askForBluetooth) : notOnIphone,
+    random: getRandomBytes,
+    online: () => online,
+    onOnline: handler => {
+      listeners.add(handler)
+      return () => void listeners.delete(handler)
+    },
+    unlock,
+  }
+}

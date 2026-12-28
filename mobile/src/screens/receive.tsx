@@ -43,7 +43,7 @@ function Listen({amount, onBack}: {amount: string; onBack: () => void}) {
         const next = phone.receive(link, amount)
         current.current = next
         setSession(next)
-      })
+      }, setError)
     }, reason => setError(plain(reason)))
     return () => {
       live = false

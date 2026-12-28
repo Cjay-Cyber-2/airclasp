@@ -16,7 +16,7 @@ export interface Radio {
   /** Asks for whatever permission the phone needs. Throws with a plain reason if it cannot start. */
   prepare(): Promise<void>
   /** Be visible to payers until the returned function is called. */
-  listen(self: Omit<Peer, 'id'>, onLink: (link: Link) => void): () => void
+  listen(self: Omit<Peer, 'id'>, onLink: (link: Link) => void, onError: (reason: string) => void): () => void
   /** Look for people who are receiving. `onPeers` always gets the full current list. */
   find(onPeers: (peers: Peer[]) => void, onError: (reason: string) => void): () => void
   connect(peerId: string): Promise<Link>
