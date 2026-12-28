@@ -4,14 +4,19 @@ import * as Lock from 'expo-local-authentication'
 import * as Network from 'expo-network'
 import * as SecureStore from 'expo-secure-store'
 import {Storage} from 'expo-sqlite/kv-store'
-import {PermissionsAndroid, Platform as Device, type Permission} from 'react-native'
+import {Alert, Linking, PermissionsAndroid, Platform as Device, type Permission} from 'react-native'
 import {BluetoothRadio, type RadioModule} from './bluetooth-radio.ts'
-import type {Platform, Radio, SecretName, SecretStore} from './platform.ts'
+import type {Platform, SecretName, SecretStore} from './platform.ts'
 
 /** Secure storage keeps small entries, so a palm template is saved in pieces. The count goes last. */
 const PIECE = 1800
 const options = {keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY}
 const secrets: SecretStore = {
+  async removePalm() {
+    const count = Number(await SecureStore.getItemAsync('palm', options) ?? 0)
+    for (let i = 0; i < count; i++) await SecureStore.deleteItemAsync(`palm.${i}`, options)
+    await SecureStore.deleteItemAsync('palm', options)
+  },
   async get(name: SecretName) {
     const count = Number(await SecureStore.getItemAsync(name, options) ?? 0)
     if (!count) return null
@@ -26,6 +31,7 @@ const secrets: SecretStore = {
 }
 
 async function askForBluetooth(): Promise<boolean> {
+  if (Device.OS === 'ios') return true
   const {BLUETOOTH_SCAN, BLUETOOTH_ADVERTISE, BLUETOOTH_CONNECT, ACCESS_FINE_LOCATION} = PermissionsAndroid.PERMISSIONS
   const wanted: Permission[] = Number(Device.Version) >= 31
     ? [BLUETOOTH_SCAN, BLUETOOTH_ADVERTISE, BLUETOOTH_CONNECT] : [ACCESS_FINE_LOCATION]
@@ -33,19 +39,33 @@ async function askForBluetooth(): Promise<boolean> {
   return wanted.every(permission => answers[permission] === PermissionsAndroid.RESULTS.GRANTED)
 }
 
-const notOnIphone: Radio = {
-  simulated: false,
-  prepare: async () => { throw new Error('Nearby payments are only built for Android so far') },
-  listen: () => () => {},
-  find: () => () => {},
-  connect: async () => { throw new Error('Nearby payments are only built for Android so far') },
+const moduleRadio = requireNativeModule<RadioModule>('AirclaspRadio')
+let lastPrompt = 0
+async function power() {
+  const enabled = moduleRadio.power ? await moduleRadio.power() : moduleRadio.isOn!()
+  if (!enabled && Date.now() - lastPrompt > 5000) {
+    lastPrompt = Date.now()
+    Alert.alert('Turn on Bluetooth', 'Use Bluetooth for nearby payments. Your wallet and history work without it.', [
+      {text: 'Later', style: 'cancel'},
+      {text: 'Settings', onPress: () => {
+        const task = Device.OS === 'android' ? Linking.sendIntent('android.settings.BLUETOOTH_SETTINGS') : Linking.openSettings()
+        void task.catch(() => {})
+      }},
+    ])
+  }
+  return enabled
 }
 
 async function unlock(reason: string): Promise<boolean> {
-  if (await Lock.getEnrolledLevelAsync() === Lock.SecurityLevel.NONE) {
-    throw new Error('Set a PIN, pattern or fingerprint on this phone first. It guards every payment')
+  const emulator = process.env.EXPO_PUBLIC_DRAWN_HAND === '1'
+  const level = await Lock.getEnrolledLevelAsync()
+  if (level === Lock.SecurityLevel.NONE || (!emulator && level < Lock.SecurityLevel.BIOMETRIC_STRONG)) {
+    throw new Error('Set up Face ID or a strong fingerprint or face unlock on this phone first.')
   }
-  return (await Lock.authenticateAsync({promptMessage: reason, cancelLabel: 'Not now'})).success
+  return (await Lock.authenticateAsync({
+    promptMessage: reason, cancelLabel: 'Not now', disableDeviceFallback: !emulator,
+    biometricsSecurityLevel: emulator ? 'weak' : 'strong',
+  })).success
 }
 
 export function nativePlatform(): Platform {
@@ -63,8 +83,7 @@ export function nativePlatform(): Platform {
   return {
     store: {get: key => Storage.getItemSync(key), set: (key, value) => Storage.setItemSync(key, value)},
     secrets,
-    radio: Device.OS === 'android'
-      ? new BluetoothRadio(requireNativeModule<RadioModule>('AirclaspRadio'), askForBluetooth) : notOnIphone,
+    radio: new BluetoothRadio(moduleRadio, askForBluetooth, power),
     random: getRandomBytes,
     online: () => online,
     onOnline: handler => {

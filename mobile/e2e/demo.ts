@@ -102,7 +102,8 @@ try {
     await press(page, 'Set up both phones')
     await see(payer, '100.00', 180_000)
     await page.getByRole('button', {name: 'Set up both phones'}).waitFor({state: 'detached'})
-    await page.waitForTimeout(1500)
+    await page.getByRole('progressbar').first().waitFor({state: 'detached', timeout: 90_000})
+    await page.getByRole('switch', {name: 'Ada’s phone internet'}).waitFor()
   }
   await internet('Cjay’s phone')
   await internet('Ada’s phone')
@@ -131,6 +132,24 @@ try {
   await payer.getByRole('button', {name: 'Back'}).click()
   await payer.getByRole('button', {name: 'Back'}).click()
   await page.getByRole('radio', {name: 'Drawn hand'}).click()
+
+  // The owner's grab cannot be completed by a stranger at the recipient.
+  await meet('5')
+  await press(payer, 'Show it, then close it')
+  await see(payer, 'Ready to send to Ada')
+  await page.getByRole('radio', {name: 'A stranger’s hand'}).click()
+  await press(payee, 'Show the fist, then open it')
+  await see(payee, 'That hand didn’t match')
+  await see(payer, 'Nothing was sent')
+  await snap('release-refused')
+  await press(payer, 'Cancel')
+  await see(payee, 'The payer cancelled')
+  await press(payee, 'Close')
+  await payer.getByRole('button', {name: 'Back'}).click()
+  await payer.getByRole('button', {name: 'Back'}).click()
+  await page.getByRole('radio', {name: 'Drawn hand'}).click()
+  await see(payer, '85.00')
+  await see(payee, '15.00 USDC')
 
   // More than the reserve holds cannot even look for a recipient.
   await press(payer, 'Send')

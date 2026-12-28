@@ -15,8 +15,8 @@ export async function sync(
   for (const payment of [...wallet.state.incoming].reverse()) {
     if (payment.status === 'pending') await settle(chain, wallet, accountSecret, payment)
   }
-  for (const payment of wallet.state.outgoing) {
-    if (!payment.settled) await reconcile(chain, wallet, payment)
+  for (const payment of [...wallet.state.outgoing].reverse()) {
+    if (!payment.settled) await reconcile(chain, wallet, payment, accountSecret, now())
   }
   const listings = await chain.listReserves()
   wallet.setListings(listings, startedAtMs)
@@ -35,7 +35,7 @@ async function settle(chain: SettlementChain, wallet: Wallet, secret: Uint8Array
     wallet.updateIncoming(paymentId, {status: 'settled', tx, note: null})
   } catch (error) {
     const code = error instanceof ChainError ? error.code : null
-    if (code === ContractError.AlreadyPaid) {
+    if (code === ContractError.AlreadyPaid || await chain.isPaid(signed.claim.reserveId, paymentId).catch(() => false)) {
       wallet.updateIncoming(paymentId, {status: 'settled', note: 'Already paid into your account'})
     } else if (code === ContractError.InsufficientReserve) {
       await report(chain, wallet, secret, payment)
@@ -60,6 +60,27 @@ async function report(chain: SettlementChain, wallet: Wallet, secret: Uint8Array
   }
 }
 
-async function reconcile(chain: SettlementChain, wallet: Wallet, payment: Outgoing) {
-  if (await chain.isPaid(payment.reserveId, payment.paymentId)) wallet.markPaid(payment.paymentId, null)
+async function reconcile(chain: SettlementChain, wallet: Wallet, payment: Outgoing, secret: Uint8Array, now: number) {
+  if (await chain.isPaid(payment.reserveId, payment.paymentId)) {
+    wallet.markPaid(payment.paymentId, null)
+    return
+  }
+  // An acknowledgment proves the recipient saved this exact claim. Never initiate
+  // redemption automatically when delivery was ambiguous. The receipt offers a manual retry.
+  if (payment.delivery !== 'delivered' || !payment.signed || now >= payment.signed.claim.expiresAt * 1000) return
+  try {
+    const {tx} = await chain.redeem(secret, payment.signed)
+    wallet.markPaid(payment.paymentId, tx)
+  } catch (error) {
+    if (error instanceof ChainError && error.code === ContractError.AlreadyPaid) {
+      wallet.markPaid(payment.paymentId, null)
+      return
+    }
+    // A simultaneous recipient submission can win after simulation.
+    if (await chain.isPaid(payment.reserveId, payment.paymentId)) {
+      wallet.markPaid(payment.paymentId, null)
+      return
+    }
+    throw error
+  }
 }

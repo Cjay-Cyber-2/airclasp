@@ -19,8 +19,8 @@ export function Receive() {
   const stale = syncedAtMs === null || now - syncedAtMs > MAX_SNAPSHOT_AGE_MS
   return (
     <AmountEntry title="Receive nearby" amount={typed} onChange={setTyped} onBack={() => go({name: 'home'})}
-      detail="How much are you asking for?" error={stale ? 'Go online once today so this phone can check reserves' : null}
-      action={<Button label="Request" disabled={!readAmount(typed)} onPress={() => setAmount(tidy(typed))}/>}/>
+      detail="Offline receipts can fail to settle. Only accept if you trust the payer." error={stale ? 'Go online once today so this phone can check reserves' : null}
+      action={<Button label="Request" disabled={stale || !readAmount(typed)} onPress={() => setAmount(tidy(typed))}/>}/>
   )
 }
 
@@ -75,6 +75,13 @@ function Steps({session, amount, onAgain}: {session: PayeeSession; amount: strin
     if (state.step === 'received') feel('claimStored')
     if (state.step === 'hand' && state.retry) feel('handRejected')
   }, [state])
+  useEffect(() => {
+    if (state.step === 'received' || state.step === 'stopped') return
+    const deadline = session.request.expiresAtMs - Date.now()
+    const wait = state.step === 'checking' || state.step === 'waiting' ? Math.min(12000, deadline) : deadline
+    const timer = setTimeout(() => session.cancel(), Math.max(0, wait))
+    return () => clearTimeout(timer)
+  }, [session, state])
   const cancel = <Button label="Cancel" onPress={() => { session.cancel(); onAgain() }}/>
 
   if (state.step === 'stopped') return (

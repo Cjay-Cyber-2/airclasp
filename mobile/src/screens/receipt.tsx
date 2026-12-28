@@ -39,7 +39,7 @@ export function Receipt({direction, id}: {direction: 'in' | 'out'; id: string}) 
       </Card>
       {task.error && <Notice>{task.error}</Notice>}
       {direction === 'in' && incoming!.note && !settled && <Notice>{incoming!.note}</Notice>}
-      {unsure && <Notice>{payment.name}’s phone never confirmed this. The money stays set aside. Going online settles it safely, and it can only ever pay {payment.name}.</Notice>}
+      {unsure && <Notice>{payment.name}’s phone never confirmed this. Do not pay twice. Sync to check, or submit the original claim using Settle now.</Notice>}
       {!settled && !failed && !unsure && <>
         <Text kind="metadata" center style={{marginTop: 20}}>{direction === 'in' ? 'Funds may fail to settle.' : 'Your reserve already shows this as spent.'}</Text>
         {direction === 'in' && <Text kind="metadata" tone="muted" center>You can spend them once confirmed.</Text>}

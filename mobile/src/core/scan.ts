@@ -7,11 +7,12 @@ import {
 export type ScanMode = 'enroll' | 'grab' | 'release'
 
 export type Hint =
-  | 'show-palm' | 'hold' | 'closer' | 'inside' | 'turn-over' | 'light' | 'blurry'
+  | 'one-hand' | 'show-palm' | 'hold' | 'closer' | 'inside' | 'turn-over' | 'light' | 'blurry'
   | 'move-a-little' | 'close-hand' | 'show-fist' | 'open-hand'
 
 export type Frame = {
   atMs: number
+  multiple?: boolean
   hand: {side: Hand; points: Point[]} | null
   width: number
   height: number
@@ -47,9 +48,14 @@ export class ScanMachine {
   next(frame: Frame): ScanStep {
     const {hand, atMs} = frame
     if (this.#finished) return this.#step('hold')
+    if (frame.multiple) {
+      this.#restart()
+      return this.#step('one-hand')
+    }
+    if (this.#lastSeenMs && atMs - this.#lastSeenMs > LOST_MS) this.#restart()
     if (!hand || (this.#side && hand.side !== this.#side)) {
       this.#steady = 0
-      if (this.#lastSeenMs && atMs - this.#lastSeenMs > LOST_MS) this.#restart()
+      if (hand && hand.side !== this.#side) this.#restart()
       return this.#step(this.#prompt())
     }
     this.#lastSeenMs = atMs
@@ -83,6 +89,7 @@ export class ScanMachine {
     if (!this.#palms.length) this.#side = null
     this.#fists = 0
     this.#steady = 0
+    this.#lastPoints = null
     this.#lastSeenMs = 0
   }
 

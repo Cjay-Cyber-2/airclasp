@@ -1,6 +1,9 @@
 # Product requirements · prototype
 Cjay wants nearby customers and merchants in unreliable network conditions to exchange a signed payment offline in under seven seconds from recipient selection through durable receipt. Measure setup, discovery and settlement separately. Include human authorization time in the seven seconds. This is a target, not a measured result.
 
+## Current scope
+The native build creates a Testnet account. The optional Freighter browser page funds that account using the public address and a Testnet-only payment. Authenticated cross-device pairing and direct signing from mobile wallets remain future work. See STATUS.md for the difference between requirements and tested behavior.
+
 ## First use, online
 1. Explain provisional acceptance, privacy and reconnection. Set up a Stellar testnet account connection. Support Varial (formerly Freighter) mobile via WalletConnect after testing signing and return links. Extension users need a companion browser page with a short-lived authenticated pairing request and same-account confirmation on both screens. Never ask for a seed phrase.
 2. Enroll either hand from multiple clear angles, check focus and lighting, explain local storage and revocation. Require device authentication to enroll, replace or remove. Request permissions with reasons.

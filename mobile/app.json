@@ -6,7 +6,11 @@
     "icon": "../assets/icons/icon.png",
     "ios": {
       "icon": "../assets/icons/icon.png",
-      "bundleIdentifier": "app.airclasp"
+      "bundleIdentifier": "app.airclasp",
+      "infoPlist": {
+        "NSBluetoothAlwaysUsageDescription": "Airclasp connects nearby phones for payments without internet.",
+        "NSFaceIDUsageDescription": "Approve your palm enrollment and payment details before signing."
+      }
     },
     "android": {
       "adaptiveIcon": {

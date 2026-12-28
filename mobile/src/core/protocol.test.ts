@@ -303,3 +303,15 @@ test('packets rebuild long messages and reject oversized ones', () => {
   assert.deepEqual(out[0], message)
   assert.throws(() => new PacketReader().push(new Uint8Array([255, 255])), /range/)
 })
+
+test('latest ledger balance caps the reserve even after lost local state', () => {
+  const {payer} = setup({remaining:units('9')})
+  assert.equal(payer.wallet.available(START), parseAmount('9'))
+})
+test('a reserve list from the future cannot authorize a payment', () => {
+  const {ada,reserve} = setup()
+  assert.throws(() => ada.wallet.checkPayer('1', reserve.deviceKey, '15', START-1000), /Go online/)
+})
+test('a zero-sized radio packet is rejected before fragmentation', () => {
+  assert.throws(() => toPackets(new Uint8Array([1]),0), /packet size/)
+})

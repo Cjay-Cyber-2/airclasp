@@ -4,6 +4,7 @@ import type {Link} from '../core/protocol.ts'
 export type SecretName = 'account' | 'device' | 'palm'
 
 export interface SecretStore {
+  removePalm(): Promise<void>
   get(name: SecretName): Promise<string | null>
   set(name: SecretName, value: string): Promise<void>
 }

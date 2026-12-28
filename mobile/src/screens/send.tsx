@@ -6,7 +6,7 @@ import {parseAmount} from '../airlock.ts'
 import type {Link, PayerSession, PayerState} from '../core/protocol.ts'
 import {formatUnits} from '../core/wallet.ts'
 import {feel} from '../ui/haptics.ts'
-import {Arrive, Art, Button, Card, Fact, Header, Moment, Notice, Rings, Row, Screen, Spinner, Text} from '../ui/parts.tsx'
+import {Arrive, Art, Button, Card, Fact, Grab, Header, Moment, Notice, Rings, Row, Screen, Spinner, Text} from '../ui/parts.tsx'
 import {color} from '../ui/theme.ts'
 import {plain, useApp, useNow} from './context.ts'
 import {HandScan} from './hand-scan.tsx'
@@ -24,6 +24,7 @@ export function Send() {
   return (
     <AmountEntry title="Send nearby" amount={typed} onChange={setTyped} onBack={() => go({name: 'home'})}
       detail={`${formatUnits(available)} USDC available`}
+      error={units && units > available ? 'Not enough in your offline reserve. Add funds while online.' : null}
       action={<Button label="Find recipient" disabled={!units || units > available} onPress={() => setAmount(tidy(typed))}/>}/>
   )
 }
@@ -59,6 +60,7 @@ function Pay({amount, onBack}: {amount: string; onBack: () => void}) {
       next.subscribe(state => {
         if (state.step !== 'offered') return
         try {
+          if (suffix(state.request.to) !== peer.suffix) throw new Error('Account changed. Choose the recipient again.')
           phone.select(next, amount)
         } catch (error) {
           setProblem(plain(error))
@@ -116,6 +118,7 @@ function Steps({session, amount, problem, onLeave}: {
   const {phone, go} = useApp()
   const state = useSyncExternalStore<PayerState>(run => session.subscribe(run), () => session.state)
   const [mismatch, setMismatch] = useState(false)
+  const [authorizing, setAuthorizing] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const after = formatUnits(phone.wallet.available(Date.now()) - parseAmount(amount))
 
@@ -129,6 +132,12 @@ function Steps({session, amount, problem, onLeave}: {
     return () => clearTimeout(timer)
   }, [waiting, session])
 
+  useEffect(() => {
+    if (state.step !== 'approved' && state.step !== 'armed') return
+    const timer = setTimeout(() => session.cancel(), Math.max(0, state.request.expiresAtMs - Date.now()))
+    return () => clearTimeout(timer)
+  }, [session, state])
+
   if (state.step === 'stopped') return (
     <Moment title="No payment sent" detail={problem ?? state.reason} picture={<Arrive><Art name="illustrations/failed" width={280}/></Arrive>}
       footer={<><Button label="Try again" onPress={onLeave}/><Button label="Close" kind="plain" onPress={() => go({name: 'home'})}/></>}/>
@@ -140,10 +149,11 @@ function Steps({session, amount, problem, onLeave}: {
   const {name, to} = state.request
   if (state.step === 'accepted') return (
     <Screen center header={<Header title="Review payment" onBack={onLeave}/>}
-      footer={<Button label="Authorize" onPress={() => {
+      footer={<Button label="Authorize" busy={authorizing} onPress={() => {
+        setAuthorizing(true)
         setNote(null)
         phone.authorize(session, state.request)
-          .then(done => { if (!done) setNote('Your phone was not unlocked, so nothing was approved.') }, reason => setNote(plain(reason)))
+          .then(done => { if (!done) setNote('Your phone was not unlocked, so nothing was approved.') }, reason => setNote(plain(reason))).finally(() => setAuthorizing(false))
       }}/>}>
       <View style={{width: 86, height: 86, borderRadius: 43, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center', marginTop: 32}}>
         <Art name="ui/person" width={46} tint={color.copper}/>
@@ -152,6 +162,7 @@ function Steps({session, amount, problem, onLeave}: {
       <Text kind="title" announce style={{fontSize: 36, marginTop: 16, marginBottom: 28}}>{pretty(amount)}</Text>
       <Card>
         <Fact name="Request" value="Matches"/>
+        <Fact name="Recipient" value={to}/>
         <Fact name="Reserve after" value={`${after} USDC`}/>
         <Fact name="Network" value="Stellar Testnet"/>
       </Card>
@@ -176,7 +187,7 @@ function Steps({session, amount, problem, onLeave}: {
   )
   if (state.step === 'armed') return (
     <Moment title={`Ready to send to ${name}`} detail={`Open your fist over ${name}’s phone`}
-      picture={<Arrive><Art name="motion/grab" width={260}/></Arrive>}
+      picture={<Arrive><Grab/></Arrive>}
       footer={<Button label="Cancel" onPress={onLeave}/>}>
       <Text kind="title" center style={{fontWeight: undefined}}>{pretty(amount)}</Text>
       {state.retry && <Notice>That hand didn’t match. Nothing was sent. Close your fist and try once more.</Notice>}

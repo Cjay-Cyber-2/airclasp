@@ -61,6 +61,12 @@ export class Phone {
     this.#template = template
   }
 
+  async forgetPalm() {
+    if (!await this.platform.unlock('Remove this palm from Airclasp')) throw new Error('Palm removal cancelled')
+    await this.platform.secrets.removePalm()
+    this.#template = null
+  }
+
   /** Lock money for offline use, or add to a reserve that is still open. `units` are atomic. */
   async addFunds(units: string) {
     const {reserve} = this.wallet.state
@@ -88,7 +94,15 @@ export class Phone {
   /** Runs once at a time. A second caller waits for the run already going. */
   sync(): Promise<void> {
     this.#syncing ??= (async () => {
+      // A claim can arrive while we await the ledger. Pick up new work before resolving.
+      let changed: boolean
+      const ids = () => [...this.wallet.state.incoming.map(p => p.paymentId),
+        ...this.wallet.state.outgoing.filter(p => p.delivery === 'delivered').map(p => p.paymentId)]
+      do {
+        const before = new Set(ids())
         await sync(this.chain, this.wallet, this.#account(), this.#deviceKey(), Date.now)
+        changed = ids().some(id => !before.has(id))
+      } while (changed && this.platform.online())
     })().finally(() => { this.#syncing = null })
     return this.#syncing
   }

@@ -43,7 +43,7 @@ async function openModel(): Promise<HandLandmarker> {
     wasmLoaderPath: url(script, 'text/javascript'), wasmBinaryPath: url(binary, 'application/wasm'),
   } as Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>, {
     baseOptions: {modelAssetBuffer: new Uint8Array(model), delegate: 'CPU'},
-    runningMode: 'VIDEO', numHands: 1,
+    runningMode: 'VIDEO', numHands: 2,
     minHandDetectionConfidence: 0.6, minTrackingConfidence: 0.6,
   })
 }
@@ -82,12 +82,12 @@ async function run() {
       if (video.readyState >= 2) {
         const {videoWidth: width, videoHeight: height} = video
         const found = landmarker.detectForVideo(video, atMs)
-        const points: Point[] | undefined = found.landmarks[0]?.map(p => ({x: p.x * width, y: p.y * height}))
+        const points: Point[] | undefined = (found.landmarks.length === 1 ? found.landmarks[0] : undefined)?.map(p => ({x: p.x * width, y: p.y * height}))
         // The model names hands as if the picture were mirrored. Ours is not, so swap.
         const side: Hand = found.handedness[0]?.[0].categoryName === 'Left' ? 'right' : 'left'
         seenSince = points ? seenSince || atMs : 0
         drawOutline(outline, points ?? null, width, height, still ? 1 : (atMs - seenSince) / 600)
-        const step = machine.next({atMs, width, height, pixels, hand: points ? {side, points} : null})
+        const step = machine.next({atMs, multiple: found.landmarks.length > 1, width, height, pixels, hand: points ? {side, points} : null})
         report(step)
         if (step.palms) return finish(step)
       }

@@ -55,8 +55,8 @@ export function Fund() {
   }
   return (
     <AmountEntry title="Add funds" amount={amount} onChange={setAmount} onBack={() => go({name: 'reserve'})}
-      detail={`${formatUnits(inAccount)} USDC in your account`} error={task.error}
-      note="This money leaves your account and can only be spent by your hand, on this phone."
+      detail={`${formatUnits(inAccount)} USDC in your account`} error={units && units > inAccount ? 'Not enough test USDC in your account.' : task.error}
+      note="Set aside test USDC for anyone nearby. You can reclaim unused funds after the claim window."
       action={<Button label="Set aside" disabled={!units || units > inAccount} onPress={() => void add()}/>}/>
   )
 }

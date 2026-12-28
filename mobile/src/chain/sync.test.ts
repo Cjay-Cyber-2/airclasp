@@ -84,3 +84,49 @@ test('a reserve opened just before a crash is found again', async () => {
   await sync(chain, payer, secret, 'aa', () => 5)
   assert.equal(payer.state.reserve?.id, '1')
 })
+
+function outgoing() {
+  const payer = phone('PAYER')
+  payer.setReserve(reserve)
+  const request = {
+    requestId:'shop1', name:'Ada', amount:'0.000008', to:'ADA', asset:'TEST', contract:'reserve',
+    sessionKey:'session', networkPassphrase:'testnet', expiresAtMs:1000,
+  }
+  const receipt = payer.commit(request, request.amount, 1, claim => ({claim, signature:'fixture'}))
+  return {payer, receipt}
+}
+
+test('sender alone settles acknowledged claims once, but never initiates a payment on lost acknowledgment', async () => {
+  const {payer, receipt} = outgoing()
+  const {chain, paid} = ledger()
+  await sync(chain, payer, secret, null, () => 10)
+  assert.equal(paid.size, 0)
+  payer.markDelivered(receipt.paymentId)
+  await sync(chain, payer, secret, null, () => 11)
+  assert.equal(payer.state.outgoing[0].settledTx, 'tx-' + receipt.paymentId)
+  assert.equal(payer.available(11), 20n)
+  await sync(chain, payer, secret, null, () => 12)
+  assert.equal(paid.size, 1)
+})
+
+test('a network interruption leaves sender retryable using the same signature', async () => {
+  const {payer, receipt} = outgoing()
+  const {chain} = ledger()
+  payer.markDelivered(receipt.paymentId)
+  await assert.rejects(sync({...chain, redeem: async () => { throw Error('offline') }}, payer, secret, null, () => 10))
+  assert.equal(payer.state.outgoing[0].settled, false)
+  assert.deepEqual(payer.state.outgoing[0].signed, receipt.signed)
+  await sync(chain, payer, secret, null, () => 11)
+  assert.equal(payer.state.outgoing[0].settled, true)
+})
+
+test('a concurrent redemption wins without a false failure on the recipient', async () => {
+  const {chain, paid} = ledger()
+  const ada = phone('ADA')
+  ada.addIncoming(payment('simultaneous'))
+  await sync({...chain, redeem: async () => {
+    paid.add('simultaneous')
+    throw Error('submitted from the other device first')
+  }}, ada, secret, null, () => 10)
+  assert.equal(ada.state.incoming[0].status, 'settled')
+})

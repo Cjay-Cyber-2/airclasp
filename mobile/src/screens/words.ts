@@ -26,6 +26,7 @@ export const outgoingStatus = (payment: Outgoing): string =>
   payment.settled ? 'Settled on Stellar' : payment.delivery === 'delivered' ? 'Pending settlement' : 'Check payment'
 
 export const hints: Record<Hint, string> = {
+  'one-hand': 'Show only one hand',
   'show-palm': 'Show your open palm',
   hold: 'Hold still',
   closer: 'Bring your hand closer',

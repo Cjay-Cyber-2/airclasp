@@ -12,13 +12,16 @@ export function Home({syncing, syncError, onSync}: {syncing: boolean; syncError:
   const available = phone.wallet.available(now)
   const pay = () => go(!available ? {name: 'reserve'} : phone.hasPalm ? {name: 'send'} : {name: 'enroll'})
   return (
-    <Screen header={<Header right={<IconButton name="ui/history" label="All activity" onPress={() => go({name: 'history'})}/>}/>}>
+    <Screen header={<Header right={<View style={{flexDirection: 'row'}}>
+      <IconButton name="ui/history" label="All activity" onPress={() => go({name: 'history'})}/>
+      <IconButton name="ui/person" label="My wallet" onPress={() => go({name: 'profile'})}/>
+    </View>}/>}>
       <Card style={{marginTop: 16, paddingVertical: 16}}>
         <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-          <View>
+          <View style={{flex: 1}}>
             <Text kind="metadata" style={{fontSize: 15}}>Offline reserve</Text>
             <View style={{flexDirection: 'row', alignItems: 'baseline', gap: 10}}>
-              <Text kind="balance" style={{fontSize: 46}}>{formatUnits(available)}</Text>
+              <Text kind="balance" numberOfLines={1} style={{flexShrink: 1, fontSize: 46}}>{formatUnits(available)}</Text>
               <Text kind="metadata" tone="copper">USDC</Text>
             </View>
           </View>

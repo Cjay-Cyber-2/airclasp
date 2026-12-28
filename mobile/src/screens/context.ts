@@ -1,4 +1,4 @@
-import {createContext, useContext, useEffect, useState, useSyncExternalStore, type ComponentType} from 'react'
+import {createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ComponentType} from 'react'
 import type {Hint, ScanMode} from '../core/scan.ts'
 import type {PalmCode} from '../core/palm.ts'
 import type {WalletState} from '../core/wallet.ts'
@@ -12,7 +12,7 @@ export type ScannerProps = {
 }
 
 export type Route =
-  | {name: 'home'} | {name: 'history'} | {name: 'reserve'} | {name: 'fund'} | {name: 'enroll'}
+  | {name: 'profile'} | {name: 'home'} | {name: 'history'} | {name: 'reserve'} | {name: 'fund'} | {name: 'enroll'}
   | {name: 'send'} | {name: 'receive'} | {name: 'receipt'; direction: 'in' | 'out'; id: string}
 
 export type AppContext = {
@@ -38,9 +38,12 @@ export function useOnline(): boolean {
 
 /** Runs one async action at a time and keeps its error as plain text. */
 export function useTask() {
+  const running = useRef(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const run = async (action: () => Promise<unknown>): Promise<boolean> => {
+    if (running.current) return false
+    running.current = true
     setBusy(true)
     setError(null)
     try {
@@ -50,6 +53,7 @@ export function useTask() {
       setError(plain(reason))
       return false
     } finally {
+      running.current = false
       setBusy(false)
     }
   }

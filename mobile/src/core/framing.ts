@@ -4,6 +4,7 @@ const MAX_MESSAGE = 16 * 1024
 
 /** Split a message for a radio that carries small packets. The first packet starts with the length. */
 export function toPackets(message: Uint8Array, packetSize: number): Uint8Array[] {
+  if (!Number.isSafeInteger(packetSize) || packetSize < 1 || packetSize > 512) throw new Error('Invalid packet size')
   if (message.length === 0 || message.length > MAX_MESSAGE) throw new Error('Message size out of range')
   const framed = concat(uintBytes(BigInt(message.length), 2), message)
   const packets: Uint8Array[] = []

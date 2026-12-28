@@ -1,6 +1,11 @@
 # Engineering decisions and unresolved guarantees
 Native Expo development builds need BLE central and peripheral support, local camera inference and device-protected signing. Stock Expo Go cannot load custom native modules. Verify platform permissions, foreground advertising and device capabilities. Evaluate MediaPipe for poses only. Evaluate licensed palmprint verification and presentation attack resistance separately. No production model has been chosen.
 
+## Current implementation
+Read STATUS.md for implemented decisions. The contract binds a reserve to a device key. The device signs a recipient-bound claim. The receiver checks its own synced public listings. Offline claims remain provisional. BLE advertisements expose a short display name and account suffix, never the amount or a palm. An advertisement is a discovery hint. Compare the complete destination at review.
+
+The camera path runs MediaPipe and the local line comparison described in mobile/src/core/palm.ts. A second detected hand or interrupted tracking resets the gesture. The app requires a successful OS biometric check in camera builds, but the app process holds signing material. The biometric prompt is an application gate, not hardware attestation of a signature. Treat both a compromised payer and a dishonest receiver as unresolved risks.
+
 ## Proposed protocol for review
 - Online reserve contract locks a general amount and authorizes one device credential within amount and time limits. Bind network, contract, asset, account and reserve generation. Define refund delay and claim window before implementing withdrawals. Prevent overlapping device authorizations and early withdrawal. A public balance screenshot or sender-supplied cache is insufficient evidence. Specify trusted signed reserve snapshots with expiry or another verifiable source before live acceptance.
 - Advertise ephemeral BLE service IDs. Use audited authenticated session encryption with peer keys bound to accounts, challenge nonces and request expiry. Check name collisions using account identifiers. A merchant request binds amount, asset, destination and fresh ID. Never broadcast a palm or wallet. Limit payload size, handle fragmented delivery and clear incomplete buffers on timeout.

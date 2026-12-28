@@ -128,7 +128,8 @@ export class Wallet {
     if (!reserve || reserve.closed || nowMs >= reserve.expiresAt * 1000) return 0n
     const committed = sum(outgoing.filter(p => p.reserveId === reserve.id).map(p => p.amount))
     const left = BigInt(reserve.deposited) - committed
-    return left > 0n ? left : 0n
+    const cap = BigInt(reserve.remaining)
+    return left <= 0n || cap <= 0n ? 0n : left < cap ? left : cap
   }
 
   pendingIn(): bigint {
@@ -140,6 +141,7 @@ export class Wallet {
     const {reserve, outgoing} = this.#state
     if (!reserve) throw new Error('Add funds to your offline reserve first')
     if (reserve.closed || nowMs >= reserve.expiresAt * 1000) throw new Error('Your offline reserve has expired')
+    if (reserve.overdrafts > 0) throw new Error('This account has overspent a reserve. Sync and review your activity.')
     if (request.to === this.#state.account) throw new Error('You cannot pay yourself')
     return preflight(
       {requestId: request.requestId, recipient: request.to, assetId: request.asset, amount},
@@ -203,7 +205,7 @@ export class Wallet {
    */
   checkPayer(reserveId: string, deviceKey: string, amount: string, nowMs: number): ReserveListing {
     const {listings, syncedAtMs, incoming} = this.#state
-    if (syncedAtMs === null || nowMs - syncedAtMs > MAX_SNAPSHOT_AGE_MS) {
+    if (syncedAtMs === null || nowMs < syncedAtMs || nowMs - syncedAtMs > MAX_SNAPSHOT_AGE_MS) {
       throw new Error('Go online once to refresh the list of reserves')
     }
     const listing = listings.find(entry => entry.id === reserveId)

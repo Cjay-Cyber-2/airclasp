@@ -4,7 +4,7 @@ import {
   type StyleProp, type TextStyle, type ViewStyle,
 } from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
-import {SvgXml} from 'react-native-svg'
+import Svg, {Path, SvgXml} from 'react-native-svg'
 import {art} from './art.ts'
 import {color, font, minTarget, motionMs, radius, size} from './theme.ts'
 
@@ -40,7 +40,7 @@ type TextProps = {
 export function Text({children, kind = 'body', tone = 'cream', weight = 'medium', center, announce, style, numberOfLines}: TextProps) {
   return (
     <NativeText
-      numberOfLines={numberOfLines} maxFontSizeMultiplier={kind === 'balance' ? 1.2 : 1.6}
+      adjustsFontSizeToFit={kind === 'balance'} numberOfLines={numberOfLines} maxFontSizeMultiplier={kind === 'balance' ? 1.2 : 1.6}
       accessibilityRole={kind === 'title' ? 'header' : undefined}
       accessibilityLiveRegion={announce ? 'polite' : undefined}
       style={[{
@@ -197,12 +197,75 @@ function useLoop(durationMs: number, run = true) {
   return value
 }
 
-export function Spinner({size: width = 64, tint}: {size?: number; tint?: string}) {
-  const turn = useLoop(motionMs.spinner)
+// The three creases part and clasp again. Progress never advances the payment.
+const creases = [...art['motion/loading'].matchAll(/<path d="([^"]+)"/g)].map(match => match[1])
+const directions = [[-14, -12], [9, -8], [14, 13]] as const
+
+export function Spinner({size: width = 64, tint = color.copper}: {size?: number; tint?: string}) {
+  const phase = useLoop(motionMs.spinner)
   return (
-    <Animated.View style={{transform: [{rotate: turn.interpolate({inputRange: [0, 1], outputRange: ['0deg', '360deg']})}]}}>
-      <Art name="motion/loading" width={width} tint={tint}/>
-    </Animated.View>
+    <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading Airclasp"
+      style={{width, height: width}}>
+      {creases.map((d, i) => {
+        const [x, y] = directions[i]
+        const offset = i * 0.055
+        const travel = (peak: number) => phase.interpolate({
+          inputRange: [0, 0.04 + offset, 0.20 + offset, 0.33 + offset, 0.46 + offset, 0.64 + offset, 0.75 + offset, 1],
+          outputRange: [0, 0, 0.56 * peak, peak, 0.72 * peak, -0.045 * peak, 0, 0],
+        })
+        return (
+          <Animated.View key={i} style={[StyleSheet.absoluteFill, {
+            opacity: travel(-0.28).interpolate({inputRange: [-1, 0, 1], outputRange: [0, 1, 1]}),
+            transform: [{translateX: travel(x * width / 112)}, {translateY: travel(y * width / 112)}],
+          }]}>
+            <Svg width={width} height={width} viewBox="-6 -6 112 112"><Path d={d} fill={tint}/></Svg>
+          </Animated.View>
+        )
+      })}
+    </View>
+  )
+}
+
+export function Opening({retry}: {retry?: () => void}) {
+  return (
+    <MotionSetting>
+      <View style={{flex: 1, backgroundColor: color.obsidian, alignItems: 'center', justifyContent: 'center', gap: 38, padding: 30}}>
+        {retry ? <>
+          <Art name="brand/mark" width={86}/>
+          <Text center announce>Couldn’t open this wallet. Unlock your phone and try again.</Text>
+          <Button label="Try again" onPress={retry}/>
+        </> : <Spinner size={104}/>}
+      </View>
+    </MotionSetting>
+  )
+}
+
+// Separate the particle layer from the fist. Animate only on the armed event.
+const grip = art['motion/grab']
+const specks = grip.match(/<g transform="translate[^>]+><circle[^>]*\/><\/g>/g) ?? []
+const hand = grip.replace(/<g transform="translate[^>]+><circle[^>]*\/><\/g>/g, '')
+const dust = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">' + specks.join('') + '</svg>'
+export function Grab() {
+  const still = useStill()
+  const t = useRef(new Animated.Value(still ? 1 : 0)).current
+  useEffect(() => {
+    if (still) { t.setValue(1); return }
+    const gather = Animated.timing(t, {
+      duration: motionMs.particles, toValue: 1, easing: Easing.out(Easing.cubic), useNativeDriver: native,
+    })
+    gather.start()
+    return () => gather.stop()
+  }, [still, t])
+  return (
+    <View style={{width: 260, height: 260}}>
+      <SvgXml xml={hand} width={260} height={260}/>
+      <Animated.View style={[StyleSheet.absoluteFill, {
+        opacity: t.interpolate({inputRange:[0, 0.55, 1], outputRange:[0, 1, 0.72]}),
+        transform: [{scale: t.interpolate({inputRange:[0, 1], outputRange:[1.45, 0.86]})}],
+      }]}>
+        <SvgXml xml={dust} width={260} height={260}/>
+      </Animated.View>
+    </View>
   )
 }
 

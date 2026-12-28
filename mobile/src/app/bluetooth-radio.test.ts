@@ -58,3 +58,9 @@ test('a failed connection is an error, not a silent wait', async () => {
   setTimeout(() => emit(0, 'onClose', {link: 'a'}))
   await assert.rejects(attempt, /Could not connect/)
 })
+
+test('asynchronous iPhone power check waits for permission and refuses an off radio', async () => {
+  const radio = new BluetoothRadio({addListener: () => ({remove(){}})} as unknown as RadioModule,
+    async () => true, async () => false)
+  await assert.rejects(radio.prepare(), /Turn on Bluetooth/)
+})

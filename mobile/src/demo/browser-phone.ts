@@ -29,6 +29,7 @@ export class BrowserPlatform implements Platform {
     }
     // Worthless testnet keys only. The phone app keeps its keys in the phone's secure storage.
     this.secrets = {
+      removePalm: async () => localStorage.removeItem(key('secret:palm')),
       get: async name => localStorage.getItem(key(`secret:${name}`)),
       set: async (name, value) => localStorage.setItem(key(`secret:${name}`), value),
     }

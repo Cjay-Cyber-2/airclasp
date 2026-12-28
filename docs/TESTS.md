@@ -47,3 +47,19 @@ Measure false accepts, false rejects, spoof acceptance and time across consentin
 | Whole palm teaching from a camera feed | Pass | Chrome, with a video made from still photos |
 
 **Not tested:** real phones, live hands, a photo held up to the camera, a replayed palm code from a dishonest receiver, false accepts and rejects across people, iPhone, TalkBack and VoiceOver, connection times, Bluetooth being switched off or refused halfway.
+
+## 29 December 2026 · Lagos
+
+The browser test used two app instances, drawn hands and a simulated encrypted link. Stellar requests were routed through the workspace network proxy. The offline portion asserted zero external requests. [Testnet receipt](verification/result.json) and [transaction](https://stellar.expert/explorer/testnet/tx/7a616a62991e141ac617f7ff9b93d398ba4204b0e9b3ea8d268e734d54c12787).
+
+| Step | Observation |
+|---|---|
+| [Setup](verification/02-loading.png) | The logo shows while the wallets are created. Both internet switches wait for the receiving phone to finish downloading the reserve. |
+| [Grab](verification/06-ready-to-send.png) | Cjay reviews Ada and 15 USDC. A matching drawn palm and fist arm the payment. |
+| [Offline](verification/08-received.png) | Ada stores the claim. The 100 USDC reserve has 85 USDC left. |
+| [Hand switched at release](verification/14-release-refused.png) | The enrolled hand grabs, the other drawn hand opens. No new debit. An 86 USDC attempt is also blocked. |
+| [Reconnection](verification/16-both-settled.png) | Ada redeems the 15 USDC claim, then Cjay reconnects and sees the same result. |
+
+TypeScript passed. All 50 automated checks passed, including sender-only redemption, missing acknowledgments, a second hand, a paused camera and maximum Freighter swap cost. Android and iOS project generation, module discovery and JavaScript exports passed. The Swift source was syntax parsed on Linux. This does not compile CoreBluetooth or verify WKWebView capture. The Freighter route rendered and the transaction builder was tested locally. Extension signing and physical camera accuracy still require device testing.
+
+The separate [contract run](testnet-run.json) used disposable accounts, an in-memory link and synthetic palms. It settled two 15 USDC purchases and a 20 USDC purchase, rejected replay and conflicting redemption, recorded the conflict and tested a refund on the short-window contract.

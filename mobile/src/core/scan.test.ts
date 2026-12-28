@@ -61,3 +61,13 @@ test('unusable views explain themselves', () => {
   assert.equal(hint({pixels: flat(10)}), 'light')
   assert.equal(hint({pixels: flat(130)}), 'blurry')
 })
+
+test('multiple hands, a hand switch or a paused camera disarms the release', () => {
+  for (const gap of [frame(100, null, {multiple: true}), frame(100, 'open', {side:'left'}), frame(1500,'open')]) {
+    const machine = new ScanMachine('release')
+    for (const at of [1, 33, 66]) machine.next(frame(at, 'fist'))
+    const reset = machine.next(gap)
+    assert.equal(reset.hint, gap.multiple ? 'one-hand' : 'show-fist')
+    for (let i=1; i<=8; i++) assert.equal(machine.next(frame(gap.atMs+i*33,'open')).palms,null)
+  }
+})

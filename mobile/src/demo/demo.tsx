@@ -1,6 +1,7 @@
 import {useEffect, useMemo, useState, useSyncExternalStore} from 'react'
 import {Pressable, ScrollView, View, useWindowDimensions} from 'react-native'
 import {SafeAreaInsetsContext} from 'react-native-safe-area-context'
+import {Opening} from '../ui/parts.tsx'
 import {PhoneApp} from '../app/app.tsx'
 import deployment from '../deployment.json'
 import {plain, type ScannerProps} from '../screens/context.ts'
@@ -30,14 +31,15 @@ export function Demo() {
   const [error, setError] = useState<string | null>(null)
   const {width} = useWindowDimensions()
   const narrow = width < 860
-  useEffect(() => { void Promise.all(phones.map(({phone}) => phone.load())).then(() => setLoaded(true)) }, [phones])
+  useEffect(() => { void Promise.all(phones.map(({phone}) => phone.load())).then(() => setLoaded(true), () => setError("Could not open demo")) }, [phones])
   const wallets = phones.map(({phone}) => phone.wallet)
   const accounts = useSyncExternalStore(
     change => { const stops = wallets.map(wallet => wallet.subscribe(change)); return () => stops.forEach(stop => stop()) },
     () => wallets.filter(wallet => wallet.state.account).length)
-  if (!loaded) return null
+  if (!loaded) return <Opening retry={error ? () => window.location.reload() : undefined}/>
 
   const setUp = () => {
+    for (const {platform} of phones) platform.setOnline(true)
     setError(null)
     setUpBoth(phones, OWNER, setProgress).catch((reason: unknown) => setError(plain(reason))).finally(() => setProgress(null))
   }
@@ -50,7 +52,7 @@ export function Demo() {
           <Text kind="metadata" tone="muted">
             Two phones on one page. The Stellar test network, the contract and the settlements are real. The radio between these two phones is simulated, and the money has no value.
           </Text>
-          {accounts < 2 && <Button label={progress ?? 'Set up both phones'} busy={!!progress} onPress={setUp}/>}
+          {(accounts < 2 || progress || error) && <Button label={progress ?? 'Set up both phones'} busy={!!progress} onPress={setUp}/>}
           {error && <Notice>{error}</Notice>}
           <Choice label="Whose hand is used" options={HANDS} value={hand} onChange={setHand}/>
           {narrow && <Choice label="Phone" options={{0: phones[0].title, 1: phones[1].title}} value={String(shown) as '0' | '1'}
@@ -59,7 +61,7 @@ export function Demo() {
         <View style={{flexDirection: 'row', gap: 32, justifyContent: 'center', alignSelf: 'stretch'}}>
           {phones.map((entry, index) => (
             <View key={entry.title} style={narrow && index !== shown ? {display: 'none'} : {width: narrow ? '100%' : 372, maxWidth: 420}}>
-              <DemoPhoneFrame {...entry} hand={hand}/>
+              <DemoPhoneFrame {...entry} hand={hand} preparing={!!progress}/>
             </View>
           ))}
         </View>
@@ -70,6 +72,7 @@ export function Demo() {
           <Text kind="metadata" tone="muted">3. Authorize, close the hand on Cjay’s phone, then open it on Ada’s phone.</Text>
           <Text kind="metadata" tone="muted">4. Turn Ada’s internet back on and watch the payment settle on Stellar.</Text>
           <Text kind="metadata" tone="muted">Then try paying with a stranger’s hand, or more than the reserve holds.</Text>
+          <Button kind="plain" label="Fund a phone with Freighter" onPress={() => window.open('/#fund', '_blank', 'noopener')}/>
           <StartOver/>
         </View>
       </ScrollView>
@@ -77,11 +80,11 @@ export function Demo() {
   )
 }
 
-function DemoPhoneFrame({platform, phone, title, hand}: DemoPhone & {hand: HandChoice}) {
+function DemoPhoneFrame({platform, phone, title, hand, preparing}: DemoPhone & {hand: HandChoice; preparing: boolean}) {
   const online = useSyncExternalStore(platform.onOnline, platform.online)
   return (
     <View style={{gap: 10}}>
-      <Pressable accessibilityRole="switch" accessibilityState={{checked: online}} accessibilityLabel={`${title} internet`}
+      <Pressable disabled={preparing} accessibilityRole="switch" accessibilityState={{checked: online, disabled: preparing}} accessibilityLabel={`${title} internet`}
         onPress={() => platform.setOnline(!online)}
         style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: minTarget, paddingHorizontal: 8}}>
         <Text weight="semibold">{title}</Text>
