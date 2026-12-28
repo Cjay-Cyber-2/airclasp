@@ -8,3 +8,5 @@ mobile/android/
 mobile/ios/
 *.apk
 .DS_Store
+mobile/public/scanner/*
+!mobile/public/scanner/hand_landmarker.task

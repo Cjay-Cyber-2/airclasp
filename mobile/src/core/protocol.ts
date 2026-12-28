@@ -235,7 +235,7 @@ export class PayerSession extends Session<PayerState> {
     const {template, deviceSecret} = this.#secrets!
     const fresh = incoming.challenge === this.#challenge
     const matched = fresh && matchesPalm(template, incoming.palm) &&
-      matchesPalm({hand: this.#grab!.hand, samples: [this.#grab!.cells]}, incoming.palm)
+      matchesPalm({hand: this.#grab!.hand, samples: [this.#grab!.cells[0]]}, incoming.palm)
     this.#send({type: 'hand', matched})
     if (!matched) {
       this.go({step: 'armed', request, retry: true})

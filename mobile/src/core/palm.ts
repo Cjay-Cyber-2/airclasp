@@ -6,7 +6,8 @@ export type Point = {x: number; y: number}
 export type GrayImage = {data: Uint8ClampedArray | Uint8Array; width: number; height: number}
 export type Hand = 'left' | 'right'
 export type Pose = 'open' | 'fist' | 'other'
-export type PalmCode = {hand: Hand; cells: string}
+/** One look at a palm, coded at a few slight turns and sizes so hands need not line up exactly. */
+export type PalmCode = {hand: Hand; cells: string[]}
 export type PalmTemplate = {hand: Hand; samples: string[]; createdAtMs: number}
 
 export const ROI_SIZE = 128
@@ -14,9 +15,11 @@ const GRID = 32
 const DIRECTIONS = 6
 const KERNEL = 17
 const MAX_SHIFT = 4
+const TURNS = [0, -8, 8]
+const SIZES = [1, 0.9, 1.12]
 /** Unrelated line patterns land near 0.5. Lower is more alike. */
 export const MATCH_THRESHOLD = 0.4
-export const MIN_SHARPNESS = 12
+export const MIN_SHARPNESS = 9
 export const MIN_PALM_PIXELS = 90
 
 const WRIST = 0
@@ -136,6 +139,20 @@ export function encodePalm(palm: Uint8Array): string {
   return cells
 }
 
+/** The first code is the plain view. The rest are the same view turned or resized a little. */
+export const describePalm = (image: GrayImage, points: Point[]): string[] =>
+  TURNS.flatMap(turn => SIZES.map(size => encodePalm(extractPalm(image, nudge(points, turn, size)))))
+
+function nudge(points: Point[], degrees: number, size: number): Point[] {
+  const angle = degrees * Math.PI / 180
+  const [cos, sin] = [Math.cos(angle) * size, Math.sin(angle) * size]
+  const center = {x: (points[5].x + points[17].x) / 2, y: (points[5].y + points[17].y) / 2}
+  return points.map(({x, y}) => ({
+    x: center.x + (x - center.x) * cos - (y - center.y) * sin,
+    y: center.y + (x - center.x) * sin + (y - center.y) * cos,
+  }))
+}
+
 /** 0 is identical, about 0.5 is unrelated. Small shifts between captures are allowed. */
 export function palmDistance(a: string, b: string): number {
   if (!validCells(a) || !validCells(b)) return 1
@@ -163,17 +180,20 @@ const validCells = (cells: unknown) => typeof cells === 'string' && /^[0-5]{1024
 export function buildTemplate(captures: PalmCode[], nowMs: number): PalmTemplate {
   if (captures.length < 3) throw new Error('Capture your palm three times')
   if (captures.some(c => c.hand !== captures[0].hand)) throw new Error('Use the same hand each time')
-  for (let i = 0; i < captures.length; i++) {
-    for (let j = 0; j < i; j++) {
-      if (palmDistance(captures[i].cells, captures[j].cells) > MATCH_THRESHOLD) {
-        throw new Error('Those scans did not agree. Hold your palm flat in better light')
-      }
+  const samples = captures.map(capture => capture.cells[0])
+  captures.forEach((capture, i) => {
+    if (samples.some((sample, j) => j !== i && closest([sample], capture) > MATCH_THRESHOLD)) {
+      throw new Error('Those scans did not agree. Hold your palm flat in better light')
     }
-  }
-  return {hand: captures[0].hand, samples: captures.map(c => c.cells), createdAtMs: nowMs}
+  })
+  return {hand: captures[0].hand, samples, createdAtMs: nowMs}
 }
 
+const closest = (samples: string[], capture: PalmCode): number =>
+  Math.min(...samples.flatMap(sample => capture.cells.map(cells => palmDistance(sample, cells))))
+
 export function matchesPalm(template: Pick<PalmTemplate, 'hand' | 'samples'>, capture: PalmCode): boolean {
-  if (capture.hand !== template.hand) return false
-  return Math.min(...template.samples.map(cells => palmDistance(cells, capture.cells))) <= MATCH_THRESHOLD
+  const readable = Array.isArray(capture.cells) && capture.cells.length > 0 &&
+    capture.cells.length <= TURNS.length * SIZES.length
+  return readable && capture.hand === template.hand && closest(template.samples, capture) <= MATCH_THRESHOLD
 }

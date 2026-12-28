@@ -6,5 +6,5 @@
     "noEmit": true,
     "types": ["node", "react"]
   },
-  "include": ["src", "scripts", "index.ts"]
+  "include": ["src", "scanner", "scripts", "index.ts"]
 }

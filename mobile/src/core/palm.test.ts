@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  buildTemplate, classifyPose, encodePalm, extractPalm, facesPalm, matchesPalm, palmDistance, sharpness,
+  buildTemplate, classifyPose, describePalm, encodePalm, extractPalm, facesPalm, matchesPalm, palmDistance, sharpness,
   MATCH_THRESHOLD, MIN_SHARPNESS, type GrayImage, type Point,
 } from './palm.ts'
 import {drawPalm, handPoints} from './synthetic-hand.ts'
@@ -34,25 +34,36 @@ test('the same drawn palm matches when moved, turned, resized and relit', () => 
 })
 
 test('different drawn palms do not match', () => {
-  const codes = Array.from({length: 12}, (_, person) => encodePalm(scan(person + 1)))
+  const views = Array.from({length: 12}, (_, person) => describePalm(drawPalm(person + 1, SIZE), handPoints('open', SIZE)))
+  const codes = views.map(view => view[0])
   for (let i = 0; i < codes.length; i++) {
     for (let j = 0; j < i; j++) {
-      const distance = palmDistance(codes[i], codes[j])
+      const distance = Math.min(...views[i].map(view => palmDistance(view, codes[j])))
       assert.ok(distance > MATCH_THRESHOLD, `${i} and ${j} gave ${distance}`)
     }
   }
 })
 
 test('templates need three agreeing scans of one hand', () => {
-  const cells = encodePalm(scan(1))
+  const cells = [encodePalm(scan(1))]
   const capture = {hand: 'right' as const, cells}
   assert.throws(() => buildTemplate([capture], 0), /three times/)
   assert.throws(() => buildTemplate([capture, capture, {...capture, hand: 'left'}], 0), /same hand/)
-  assert.throws(() => buildTemplate([capture, capture, {...capture, cells: encodePalm(scan(2))}], 0), /agree/)
+  assert.throws(() => buildTemplate([capture, capture, {...capture, cells: [encodePalm(scan(2))]}], 0), /agree/)
   const template = buildTemplate([capture, capture, capture], 0)
   assert.ok(matchesPalm(template, capture))
   assert.ok(!matchesPalm(template, {...capture, hand: 'left'}))
-  assert.ok(!matchesPalm(template, {hand: 'right', cells: 'x'.repeat(1024)}))
+  assert.ok(!matchesPalm(template, {hand: 'right', cells: ['x'.repeat(1024)]}))
+})
+
+test('a palm turned while its finger joints stay put is still matched', () => {
+  const drawn = drawPalm(1, SIZE, {angle: 0.14})
+  const cells = describePalm(drawn, handPoints('open', SIZE))
+  const plain = [cells[0]]
+  const template = {hand: 'right' as const, samples: [encodePalm(scan(1))]}
+  assert.ok(matchesPalm(template, {hand: 'right', cells}))
+  assert.ok(palmDistance(template.samples[0], plain[0]) > Math.min(...cells.map(c => palmDistance(template.samples[0], c))))
+  assert.ok(!matchesPalm(template, {hand: 'right', cells: Array(500).fill(cells[0])}))
 })
 
 test('blank and blurred views are too soft to use', () => {

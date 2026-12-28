@@ -11,7 +11,7 @@ import {Chain, ChainError, ContractError, type Network} from '../src/chain/chain
 import {sync} from '../src/chain/sync.ts'
 import {toHex} from '../src/core/bytes.ts'
 import {memoryLink} from '../src/core/memory-link.ts'
-import {buildTemplate, encodePalm, extractPalm, type PalmCode} from '../src/core/palm.ts'
+import {buildTemplate, describePalm, type PalmCode} from '../src/core/palm.ts'
 import {PayeeSession, PayerSession} from '../src/core/protocol.ts'
 import {paymentId} from '../src/core/request.ts'
 import {drawPalm, handPoints} from '../src/core/synthetic-hand.ts'
@@ -49,7 +49,7 @@ function phone(name: string, copyOf?: Phone): Phone {
 
 const size = {width: 480, height: 640}
 const hand = (angle: number): PalmCode => ({
-  hand: 'right', cells: encodePalm(extractPalm(drawPalm(1, size, {angle}), handPoints('open', size, {angle}))),
+  hand: 'right', cells: describePalm(drawPalm(1, size, {angle}), handPoints('open', size, {angle})),
 })
 const template = buildTemplate([hand(0), hand(0.05), hand(-0.05)], now())
 

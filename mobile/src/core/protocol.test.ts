@@ -32,7 +32,7 @@ const hand = (seed: number): PalmCode => {
     state = (state * 1103515245 + 12345) % 2147483648
     cells += Math.floor(state / 2147483648 * 6)
   }
-  return {hand: 'right', cells}
+  return {hand: 'right', cells: [cells]}
 }
 const own = hand(1)
 const other = hand(2)
