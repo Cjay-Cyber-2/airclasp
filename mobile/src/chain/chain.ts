@@ -1,0 +1,183 @@
+import {
+  Account, Asset, BASE_FEE, Contract, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr,
+} from '@stellar/stellar-sdk'
+import {fromHex, toHex} from '../core/bytes.ts'
+import type {Deployment, SignedClaim} from '../core/claim.ts'
+import type {ReserveListing} from '../core/wallet.ts'
+
+export type Network = Deployment & {rpcUrl: string; explorerUrl: string; token: string}
+
+/** Error numbers in contracts/reserve/src/lib.rs. */
+export const ContractError = {
+  DeviceKeyInUse: 3, ReserveClosed: 5, ClaimExpired: 6, AlreadyPaid: 7,
+  InsufficientReserve: 8, ClaimWindowOpen: 9, ReserveCoversClaim: 10, AlreadyReported: 11,
+} as const
+
+export class ChainError extends Error {
+  readonly code: number | null
+  constructor(message: string, code: number | null = null) {
+    super(message)
+    this.code = code
+  }
+}
+
+export type Receipt<T> = {value: T; tx: string}
+
+const PAGE = 50
+const TIMEOUT_SECS = 60
+const code = (text: string) => {
+  const found = /Error\(Contract, #(\d+)\)/.exec(text)
+  return found ? Number(found[1]) : null
+}
+const u64 = (value: string | number) => nativeToScVal(BigInt(value), {type: 'u64'})
+const i128 = (value: string) => nativeToScVal(BigInt(value), {type: 'i128'})
+const bytes = (hex: string) => nativeToScVal(fromHex(hex), {type: 'bytes'})
+const claimArgs = ({claim, signature}: SignedClaim) => [
+  nativeToScVal({
+    amount: BigInt(claim.amount), expires_at: BigInt(claim.expiresAt), payment_id: fromHex(claim.paymentId),
+    reserve_id: BigInt(claim.reserveId), to: claim.to,
+  }, {type: {
+    amount: ['symbol', 'i128'], expires_at: ['symbol', 'u64'], payment_id: ['symbol', 'bytes'],
+    reserve_id: ['symbol', 'u64'], to: ['symbol', 'address'],
+  }}),
+  bytes(signature),
+]
+
+type RawListing = {
+  overdrafts: number
+  reserve: {
+    id: bigint; owner: string; device_key: Uint8Array; deposited: bigint; remaining: bigint
+    expires_at: bigint; claim_deadline: bigint; closed: boolean
+  }
+}
+
+const listing = ({overdrafts, reserve}: RawListing): ReserveListing => ({
+  id: reserve.id.toString(), owner: reserve.owner, deviceKey: toHex(reserve.device_key),
+  deposited: reserve.deposited.toString(), remaining: reserve.remaining.toString(),
+  expiresAt: Number(reserve.expires_at), claimDeadline: Number(reserve.claim_deadline),
+  closed: reserve.closed, overdrafts,
+})
+
+/** Every call the app makes to Stellar. Nothing here is needed while paying offline. */
+export class Chain {
+  readonly network: Network
+  readonly server: rpc.Server
+  readonly #contract: Contract
+  readonly asset: Asset
+  #queue: Promise<unknown> = Promise.resolve()
+
+  constructor(network: Network) {
+    this.network = network
+    this.server = new rpc.Server(network.rpcUrl, {allowHttp: network.rpcUrl.startsWith('http://')})
+    this.#contract = new Contract(network.contract)
+    const [name, issuer] = network.asset.split(':')
+    this.asset = new Asset(name, issuer)
+  }
+
+  txUrl(hash: string) { return `${this.network.explorerUrl}/tx/${hash}` }
+
+  /** Make a testnet account, let it hold the test USDC, and swap free test XLM for some. */
+  async createAccount(secret: Uint8Array, amount: string): Promise<Receipt<string>> {
+    const account = Keypair.fromRawEd25519Seed(secret).publicKey()
+    const exists = await this.server.getAccount(account).then(() => true, () => false)
+    if (!exists) await this.server.fundAddress(account)
+    return this.#submit(secret, [
+      Operation.changeTrust({asset: this.asset}),
+      Operation.pathPaymentStrictReceive({
+        sendAsset: Asset.native(), sendMax: '5000', destination: account,
+        destAsset: this.asset, destAmount: amount, path: [],
+      }),
+    ], () => account)
+  }
+
+  /** Spendable test USDC in the account, in atomic units. */
+  async balance(account: string): Promise<string> {
+    const line = await this.server.getAssetBalance(account, this.asset)
+    return line.balanceEntry?.amount ?? '0'
+  }
+
+  async listReserves(): Promise<ReserveListing[]> {
+    const all: ReserveListing[] = []
+    for (;;) {
+      const page = await this.#read<RawListing[]>('list_reserves', u64(all.length + 1), nativeToScVal(PAGE, {type: 'u32'}))
+      all.push(...page.map(listing))
+      if (page.length < PAGE) return all
+    }
+  }
+
+  openReserve(secret: Uint8Array, deviceKey: string, amount: string, expiresAt: number): Promise<Receipt<bigint>> {
+    const owner = nativeToScVal(Keypair.fromRawEd25519Seed(secret).publicKey(), {type: 'address'})
+    return this.#invoke(secret, 'open', owner, bytes(deviceKey), i128(amount), u64(expiresAt))
+  }
+
+  topUp(secret: Uint8Array, id: string, amount: string): Promise<Receipt<bigint>> {
+    return this.#invoke(secret, 'top_up', u64(id), i128(amount))
+  }
+
+  refund(secret: Uint8Array, id: string): Promise<Receipt<bigint>> {
+    return this.#invoke(secret, 'refund', u64(id))
+  }
+
+  redeem(secret: Uint8Array, signed: SignedClaim): Promise<Receipt<bigint>> {
+    return this.#invoke(secret, 'redeem', ...claimArgs(signed))
+  }
+
+  reportOverdraft(secret: Uint8Array, signed: SignedClaim): Promise<Receipt<number>> {
+    return this.#invoke(secret, 'report_overdraft', ...claimArgs(signed))
+  }
+
+  isPaid(reserveId: string, paymentId: string): Promise<boolean> {
+    return this.#read('is_paid', u64(reserveId), bytes(paymentId))
+  }
+
+  async #read<T>(method: string, ...args: xdr.ScVal[]): Promise<T> {
+    // Reads are simulated, so any well-formed source account will do.
+    const source = new Account(this.asset.getIssuer()!, '0')
+    const tx = new TransactionBuilder(source, {fee: BASE_FEE, networkPassphrase: this.network.networkPassphrase})
+      .addOperation(this.#contract.call(method, ...args)).setTimeout(TIMEOUT_SECS).build()
+    const result = await this.server.simulateTransaction(tx)
+    if (rpc.Api.isSimulationError(result)) throw new ChainError(result.error, code(result.error))
+    return scValToNative(result.result!.retval) as T
+  }
+
+  #invoke<T>(secret: Uint8Array, method: string, ...args: xdr.ScVal[]): Promise<Receipt<T>> {
+    return this.#submit(secret, [this.#contract.call(method, ...args)], value => scValToNative(value!) as T, true)
+  }
+
+  /** One at a time, so two transactions never reuse a sequence number. */
+  #submit<T>(
+    secret: Uint8Array, operations: xdr.Operation[], read: (value?: xdr.ScVal) => T, soroban = false,
+  ): Promise<Receipt<T>> {
+    const next = this.#queue.catch(() => undefined).then(() => this.#send(secret, operations, read, soroban))
+    this.#queue = next
+    return next
+  }
+
+  async #send<T>(
+    secret: Uint8Array, operations: xdr.Operation[], read: (value?: xdr.ScVal) => T, soroban: boolean,
+  ): Promise<Receipt<T>> {
+    const keypair = Keypair.fromRawEd25519Seed(secret)
+    const account = await this.server.getAccount(keypair.publicKey())
+    const builder = new TransactionBuilder(account, {
+      fee: String(Number(BASE_FEE) * 10), networkPassphrase: this.network.networkPassphrase,
+    })
+    for (const operation of operations) builder.addOperation(operation)
+    let tx = builder.setTimeout(TIMEOUT_SECS).build()
+    if (soroban) {
+      const simulated = await this.server.simulateTransaction(tx)
+      if (rpc.Api.isSimulationError(simulated)) throw new ChainError(simulated.error, code(simulated.error))
+      tx = rpc.assembleTransaction(tx, simulated).build()
+    }
+    tx.sign(keypair)
+    const sent = await this.server.sendTransaction(tx)
+    if (sent.status !== 'PENDING' && sent.status !== 'DUPLICATE') {
+      throw new ChainError(`Stellar did not accept the transaction (${sent.status})`)
+    }
+    const done = await this.server.pollTransaction(sent.hash, {attempts: 40, sleepStrategy: () => 1000})
+    if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
+      throw new ChainError(done.status === rpc.Api.GetTransactionStatus.FAILED
+        ? 'Stellar rejected the transaction' : 'Stellar has not confirmed the transaction yet')
+    }
+    return {value: read(done.returnValue), tx: sent.hash}
+  }
+}

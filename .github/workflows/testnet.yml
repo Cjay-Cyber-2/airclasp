@@ -1,0 +1,43 @@
+# Test money only. Every key is made during the run and thrown away.
+name: Stellar testnet
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Put a new copy of the contract on testnet first
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency: testnet
+jobs:
+  testnet:
+    runs-on: ubuntu-latest
+    env:
+      STELLAR_CLI: 30.1.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json}
+      - run: npm ci
+        working-directory: mobile
+      - name: Build the contract
+        if: inputs.deploy
+        working-directory: contracts
+        run: |
+          curl -sSfL "https://github.com/stellar/stellar-cli/releases/download/v$STELLAR_CLI/stellar-cli-$STELLAR_CLI-x86_64-unknown-linux-gnu.tar.gz" | tar xz -C /usr/local/bin stellar
+          stellar contract build --out-dir "$RUNNER_TEMP/wasm"
+      - name: Deploy
+        if: inputs.deploy
+        working-directory: mobile
+        run: node scripts/deploy.ts "$RUNNER_TEMP/wasm/airclasp_reserve.wasm"
+      - name: Run the payment flow
+        working-directory: mobile
+        run: node scripts/testnet.ts
+      - name: Save the results
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add mobile/src/deployment.json docs/testnet-deployment.json docs/testnet-run.json 2>/dev/null || git add -A docs mobile/src/deployment.json
+          git diff --cached --quiet || (git commit -m "Record testnet results" && git pull --rebase && git push)
