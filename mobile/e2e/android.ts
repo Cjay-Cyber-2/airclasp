@@ -6,6 +6,8 @@ import {execFile} from 'node:child_process'
 import {mkdirSync, rmSync, writeFileSync} from 'node:fs'
 import {setTimeout as wait} from 'node:timers/promises'
 import {promisify} from 'node:util'
+import {rpc, scValToNative} from '@stellar/stellar-sdk'
+import deployment from '../src/deployment.json' with {type: 'json'}
 
 const run = promisify(execFile)
 const {APK, PAYER = 'emulator-5554', PAYEE = 'emulator-5556', SHOTS = 'e2e/shots'} = process.env
@@ -121,6 +123,17 @@ class Emulator {
   }
 }
 
+/** Asks Stellar itself which transaction paid this phone. */
+async function paidTransaction(suffix: string, amount: bigint) {
+  const server = new rpc.Server(deployment.rpcUrl)
+  const {sequence} = await server.getLatestLedger()
+  const {events} = await server.getEvents({startLedger: sequence - 60, filters: [{type: 'contract', contractIds: [deployment.contract]}]})
+  const paid = events.find(({topic, value}) => scValToNative(topic[0]) === 'paid'
+    && String(scValToNative(topic[2])).endsWith(suffix) && scValToNative(value).amount === amount)
+  assert.ok(paid, 'Stellar has no record of this payment')
+  return paid.txHash
+}
+
 const payer = new Emulator(PAYER, 'Cjay')
 const payee = new Emulator(PAYEE, 'Ada')
 const result: Record<string, unknown> = {ranAt: new Date().toISOString()}
@@ -137,8 +150,8 @@ try {
 
   await payer.press('Send', 'Read my palm')
   // The camera reader is real here. It has to load its hand model with no help and see no hand.
-  const hint = await payer.find(/^Show your open palm|^Hold your palm|camera|palm reader/i, 60_000)
-  result.cameraReader = hint.text || hint.label
+  await payer.find(/^Show your open palm/, 60_000)
+  result.cameraReaderStarted = true
   await payer.picture('camera-reader')
   await payer.press('Use a drawn hand', 'Show the drawn hand')
   await payer.enterPin()
@@ -156,6 +169,7 @@ try {
   await payee.type('15')
   await payee.press('Request')
   await payee.find(/^Requesting 15/)
+  const payeeSuffix = (await payee.find(/^You show up as Ada/)).text.match(/•••• (\w{4})/)![1]
   await payee.picture('requesting')
   await payer.press('Send')
   await payer.type('15')
@@ -182,6 +196,7 @@ try {
   await payee.find('View transaction')
   await payee.picture('settled')
   result.settled = true
+  result.tx = await paidTransaction(payeeSuffix, 150_000_000n)
   console.log('Two Android phones paid over Bluetooth, offline, and it settled on Stellar.')
 } catch (error) {
   result.failed = String(error)

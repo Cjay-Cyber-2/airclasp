@@ -71,6 +71,8 @@ jobs:
             timeout 600 $ANDROID_HOME/platform-tools/adb -s emulator-$((5552 + n * 2)) wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           done
           cat phone1.log phone2.log | grep -iE "netsim|bluetooth|error" || true
+      - run: npm ci --include=dev
+        working-directory: mobile
       - run: node e2e/android.ts
         working-directory: mobile
         env: {APK: ../airclasp-emulator-test.apk}
@@ -82,3 +84,21 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A docs/android-run
           git diff --cached --quiet || (git commit -m "Record Android run on two emulated phones" && git pull --rebase && git push)
+  release:
+    needs: pay
+    if: ${{ needs.pay.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: airclasp
+          run-id: ${{ inputs.from_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Put the phone app on the Releases page
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          TAG=v$(node -p "require('./mobile/package.json').version")
+          gh release view $TAG > /dev/null 2>&1 || gh release create $TAG --prerelease --title "Airclasp $TAG for Android" \
+            --notes "Prototype for Stellar's test network. No real money. Signed with a public test key, so do not treat it as a store release."
+          gh release upload $TAG airclasp.apk --clobber
