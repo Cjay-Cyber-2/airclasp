@@ -1,0 +1,8 @@
+{
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "contract": "CBNX6XE6WJD25MVGFMP5SZ5VUIU64TEAZRXVREZ47FGSHWGQB4TG7BID",
+  "asset": "USDC:GBW7HZ6HQZGDDTVD67KJOPFAIE3LUUA7MNLEWE444HEXWY6YAQCGNGUU",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "explorerUrl": "https://stellar.expert/explorer/testnet",
+  "token": "CDTCU2JIYLUKK5JEY65NW2MNDDXW4EHTR22YLWPTMO4WMXCAL5C5CF7C"
+}

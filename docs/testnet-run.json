@@ -1,0 +1,81 @@
+{
+  "ranAt": "2026-12-28T17:08:17.524Z",
+  "contract": "CBNX6XE6WJD25MVGFMP5SZ5VUIU64TEAZRXVREZ47FGSHWGQB4TG7BID",
+  "refundTestContract": "CBMRZ4PT6CG4NBIVHTUC4SZ75IEMQRLB2NMUXCTCGWPWNDGF7OVHZNGX",
+  "note": "Real testnet transactions. The phones were linked in memory and the hand was drawn by code.",
+  "steps": [
+    {
+      "step": "Bolu gets a testnet account",
+      "result": "1 test USDC",
+      "tx": "cfaf6b9f2f065fe7deb1dcb47eec23f0c6b5510704e5bfd385e9b737643a8626"
+    },
+    {
+      "step": "Ada gets a testnet account",
+      "result": "1 test USDC",
+      "tx": "d3abf57737d76f69aedeb16f045aba9f9b7e27550988502ac6e0f6209486f9f1"
+    },
+    {
+      "step": "Cjay gets a testnet account",
+      "result": "200 test USDC",
+      "tx": "a468792151e85d6b300306aaa1516ec7fd46439565c92f3cbca6c7398b0f9a80"
+    },
+    {
+      "step": "Cjay locks an offline reserve",
+      "result": "100 USDC in reserve 1",
+      "tx": "9d138b7ac1f910896819b24ce6f61a2841c1405be4dc95a29d8218260c2effdf"
+    },
+    {
+      "step": "Offline: Cjay pays Ada 15, Ada 15 again, then Bolu 20",
+      "result": "accepted, 50.00 USDC left to promise"
+    },
+    {
+      "step": "Offline: Cjay tries 51 more",
+      "result": "blocked on the phone, nothing signed"
+    },
+    {
+      "step": "Offline: a copied phone promises Bolu 80 of the same money",
+      "result": "accepted as pending, because offline phones cannot see each other"
+    },
+    {
+      "step": "Ada comes online",
+      "result": "15.00 USDC settled",
+      "tx": "3ac8157f8e0a3cbd56dcbe4301c88f0493381bfa598c5f668698dc9e10b31561"
+    },
+    {
+      "step": "Ada comes online",
+      "result": "15.00 USDC settled",
+      "tx": "a6f129d248c61937ce569b26f218e782590cc9870bffa9a5ea7db2d033f84960"
+    },
+    {
+      "step": "Bolu comes online",
+      "result": "20.00 USDC settled",
+      "tx": "0aab5f70ab924a8415296cb8b6bacf178902c49165a72e5adb264818e3a88e31"
+    },
+    {
+      "step": "Bolu’s copied-phone claim",
+      "result": "80.00 USDC not paid, proof of overspending recorded",
+      "tx": "c72d34e1876d1e0789fe25e8c5968b971ac68c03d524dceeaa667dba7415effc"
+    },
+    {
+      "step": "Balances",
+      "result": "Ada 31.00 USDC, Bolu 21.00 USDC"
+    },
+    {
+      "step": "Someone submits Ada’s claim again",
+      "result": "refused by the contract"
+    },
+    {
+      "step": "Cjay tries to pay Ada again",
+      "result": "refused offline, because the overspending is on record"
+    },
+    {
+      "step": "Cjay asks for money back too early",
+      "result": "refused by the contract"
+    },
+    {
+      "step": "Cjay asks again after the claim deadline",
+      "result": "10.00 USDC returned",
+      "tx": "cab506458dcaa13d8c9acd1bd75429ab2932212a835413691a5ff8a70933a433"
+    }
+  ]
+}
