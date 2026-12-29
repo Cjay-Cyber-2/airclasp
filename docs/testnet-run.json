@@ -1,28 +1,28 @@
 {
-  "ranAt": "2026-12-28T23:35:01.859Z",
+  "ranAt": "2026-12-29T00:50:32.573Z",
   "contract": "CBNX6XE6WJD25MVGFMP5SZ5VUIU64TEAZRXVREZ47FGSHWGQB4TG7BID",
   "refundTestContract": "CBMRZ4PT6CG4NBIVHTUC4SZ75IEMQRLB2NMUXCTCGWPWNDGF7OVHZNGX",
   "note": "Real testnet transactions. The phones were linked in memory and the hand was drawn by code.",
   "steps": [
     {
-      "step": "Cjay gets a testnet account",
-      "result": "200 test USDC",
-      "tx": "6b577394812362b9a0b5f82472f6d22f1f65f6441b1edc10ae17fe70c345eda0"
-    },
-    {
       "step": "Bolu gets a testnet account",
       "result": "1 test USDC",
-      "tx": "48befe26d133b67c61e6af44db6950c830456bb8f47873c14a43d9e35d67c8c0"
+      "tx": "fbcc991ac2ed31cf2f84fa89220c35b050f9a0f92ab1f6f69140ec6d472a607b"
+    },
+    {
+      "step": "Cjay gets a testnet account",
+      "result": "200 test USDC",
+      "tx": "ac872ef0fee9c405bfbd869609f799bb4cad83cb6f358f2e9e73c2dca70563fd"
     },
     {
       "step": "Ada gets a testnet account",
       "result": "1 test USDC",
-      "tx": "84890912f18c67f52828588dce5115009d90d5d067495c488a037207dd2451c3"
+      "tx": "48f4e0684c9a002fa5708bb858a507d1cb6e02174c97bed25c151ec14f1ba45f"
     },
     {
       "step": "Cjay locks an offline reserve",
-      "result": "100 USDC in reserve 10",
-      "tx": "dd52bb78b30533eec9b62168c096721506747b60194816314b9974e1c6905000"
+      "result": "100 USDC in reserve 16",
+      "tx": "58bf65d9517fd201af27b5a34b0566239acdac2d1a5bff49e109d1d9274bdc87"
     },
     {
       "step": "Offline: Cjay pays Ada 15, Ada 15 again, then Bolu 20",
@@ -39,22 +39,22 @@
     {
       "step": "Ada comes online",
       "result": "15.00 USDC settled",
-      "tx": "38fa02cb0ed1a49634140f9e0740a9681aee8bf7174c20f7bc106d86173e70d0"
+      "tx": "9643545868f074d5d77c9cd8b1d30b5f1efb93f5034b06ff02744139068ee277"
     },
     {
       "step": "Ada comes online",
       "result": "15.00 USDC settled",
-      "tx": "2de40e6a4c9d7d9387fa11c7eac273183a2e05e50ce678b6e352a208649886b4"
+      "tx": "bfe99e4aede0ad49c8b6206e056b802b4240e84c74da1031d67c57e2da28557b"
     },
     {
       "step": "Bolu comes online",
       "result": "20.00 USDC settled",
-      "tx": "c2a5ee64ac2feac228b2161a27c1bf7716610c7b22c986db00669392241497bf"
+      "tx": "80a7c0340d74a79cc2e854b23ade0291a0b7fa60f8da334cddde0153bb779109"
     },
     {
       "step": "Bolu’s copied-phone claim",
       "result": "80.00 USDC not paid, proof of overspending recorded",
-      "tx": "0acb281dba996ca4beb745c20a95bd1250bd2ba96aae0af3affde81787fa26af"
+      "tx": "aafc125ff4b1a9c7ed4fa73931611018d2c2895dcbfc7275663b061cfcc058c1"
     },
     {
       "step": "Balances",
@@ -75,7 +75,7 @@
     {
       "step": "Cjay asks again after the claim deadline",
       "result": "10.00 USDC returned",
-      "tx": "4e766fa9db30c941b6ee5a326635979e948c63e7a8e8eb66505c214067ae9a2b"
+      "tx": "dd22dfe959ba9d45031ef82865a6e090c4fccb9316cbd4cef33012db15ed859c"
     }
   ]
 }
