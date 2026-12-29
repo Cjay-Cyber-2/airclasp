@@ -104,6 +104,7 @@ export function ConnectWallet({onBack, onDone}: {onBack?: () => void; onDone: ()
     <Screen header={<Header onBack={onBack}/>}>
       <Text kind="title" style={{marginTop: 12}}>Connect a wallet</Text>
       <Text tone="muted" style={{marginTop: 8}}>Your money stays in it until you set some aside for offline payments. You can change it later.</Text>
+      {task.error ? <Notice>{task.error}</Notice> : !online && <Notice>Connecting a wallet needs the internet.</Notice>}
       <View style={{gap: 12, marginTop: 28}}>
         {WALLETS.filter(({kind: which}) => which !== 'other' || ('anyWallet' in phone.platform.freighter && phone.platform.freighter.anyWallet)).map(({kind: which, title, detail}) => (
           <View key={which} style={{backgroundColor: color.surface, borderRadius: radius.card, overflow: 'hidden', paddingVertical: 6}}>
@@ -121,8 +122,6 @@ export function ConnectWallet({onBack, onDone}: {onBack?: () => void; onDone: ()
           ))}
         </View>
       </View>
-      {!online && <Notice>Connecting a wallet needs the internet.</Notice>}
-      {task.error && <Notice>{task.error}</Notice>}
       <Text kind="metadata" tone="muted" style={{marginTop: 24}}>
         In your wallet, switch to Stellar’s Test Net first. Airclasp never asks for your recovery phrase.
       </Text>

@@ -40,7 +40,7 @@ Download `airclasp.apk` from this repository's [Releases](https://github.com/Cja
 To build it yourself you need the Android SDK and Java 17: `cd mobile && npm install && npx expo run:android --variant release`.
 
 ### Your own wallet
-The wallet choice at the start can be changed later in **Settings**. With Freighter (renamed Varial in 2026) your account and money stay in Freighter, and it asks you to approve each online step: connecting, adding test money, setting money aside and taking it back. Switch it to **Test Net** first. Paying offline is approved with the PIN and your palm instead, because Freighter cannot sign without internet.
+The wallet choice at the start can be changed later in **Settings**. With Freighter (renamed Varial in 2026) your account and money stay in Freighter, and it asks you to approve each online step: connecting, adding test money, setting money aside and taking it back. Switch it to **Test Net** first. On Android, **Another wallet** opens any other wallet app that takes WalletConnect; it must support Stellar's test network. MetaMask, Phantom and Solflare are listed with a plain note that they do not. Paying offline is approved with the PIN and your palm instead, because Freighter cannot sign without internet.
 
 | Where | How | State |
 |---|---|---|
