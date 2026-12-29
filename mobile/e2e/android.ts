@@ -126,6 +126,8 @@ class Emulator {
     await this.find(/doesn’t support Stellar/)
     await this.picture('wallet-list')
     await this.press(/^Varial/)
+    // The pretend phone can need a while to find its internet again after that.
+    for (let tries = 0; tries < 3 && await wait(1500).then(() => this.find(/cannot reach WalletConnect/, 30_000)).then(() => true, () => false); tries++) await this.press(/^Varial/)
     // Connect, let this phone receive, then hold test USDC. Each one is a trip to the wallet and back.
     for (const asks of [1, 2, 3]) if (wallet.asked.length < asks) await this.#approveInFreighter(wallet, asks)
     await this.find('Teach it your palm', 180_000)
@@ -259,8 +261,7 @@ async function pay() {
   await payer.find('Set aside. You can pay offline now', 120_000)
   await payer.press('Done')
   await payee.press('Back')
-  await payee.press('Done')
-  await payee.press('Receive')
+  await payee.find('How much are they paying you?')
   await payee.type('40')
   await payee.press('Ask for it')
   await payee.find('Waiting for them to pay', 60_000)

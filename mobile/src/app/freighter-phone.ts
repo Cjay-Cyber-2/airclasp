@@ -187,7 +187,9 @@ type Core = {core: {relayer: {relayUrl?: string; transportClose(): Promise<void>
 /** Loaded only when someone picks a wallet app, because the client is large. */
 export async function startWalletConnect(projectId: string, relay?: string): Promise<Link> {
   const [{SignClient}, found] = await Promise.all([
-    import('@walletconnect/sign-client') as Promise<{SignClient: typeof Client}>, relay ? {host: relay} : reachableRelay(),
+    import('@walletconnect/sign-client') as Promise<{SignClient: typeof Client}>, relay ? {host: relay}
+      // A weak connection often fails once and works a moment later.
+      : reachableRelay().then(async found => found ?? (await new Promise(resolve => setTimeout(resolve, 3000)), reachableRelay())),
   ])
   if (!found) throw new Error('Neither WalletConnect address replied')
   const relayUrl = `wss://${found.host}`
