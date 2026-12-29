@@ -33,7 +33,7 @@ Details, and what was not tested, are in [TESTS.md](TESTS.md).
 - **Android first.** The person being paid is the Bluetooth host and the payer connects to them.
 
 ## Next
-1. Put a WalletConnect project ID in `mobile/src/walletconnect.json`, rebuild, and connect a real Freighter app.
+1. Connect the real Freighter app on a real phone. The WalletConnect project ID is in, and the connection works with a stand-in wallet.
 2. Try two real Android phones with real hands in different light. Record results in TESTS.md.
 3. Measure the palm check on consenting people, or replace it with a licensed one.
 4. Replace the full reserve list with something smaller for large numbers of users.

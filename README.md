@@ -45,7 +45,7 @@ The wallet choice at the start can be changed later in **Settings**. With Freigh
 | Where | How | State |
 |---|---|---|
 | Computer | The Freighter extension in Chrome. In the demo press **Start over with new phones**, then **Get started** on one phone and pick Freighter | Works on the test network with a [stand-in for the extension](docs/freighter-run) that answers the same messages. Not yet tried with the real one |
-| Android phone | The Freighter app, through WalletConnect | Written, with the project ID in `mobile/src/walletconnect.json`. Being tested now |
+| Android phone | The Freighter app, through WalletConnect | Works on the test network with a [stand-in for the app](docs/android-freighter) at the other end of the real WalletConnect network: it connected and set money aside. Not yet tried with the real one |
 
 You can also open [Fund a phone](http://localhost:4173/#fund) in the running demo and send test USDC from a Freighter extension to any phone's address.
 

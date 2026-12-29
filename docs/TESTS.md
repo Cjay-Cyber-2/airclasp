@@ -99,6 +99,8 @@ No stranger was accepted. The check it replaced missed 23% of torch-lit palms an
 
 **Tried by Cjay on a real Android phone, 29 December:** the app installs and opens, and the wallet page rightly says Freighter needs its project ID. The first hand drawing looked thin, so every hand is now a rendered 3D one (`assets/hand`).
 
+**Freighter on Android, later that day:** Cjay made the WalletConnect project ID. With it, an emulated phone connected to a [stand-in wallet](android-freighter/result.json) over the real WalletConnect network, went to the wallet and back for each approval, and set 40 test USDC aside on Stellar. The stand-in says yes to everything with a throwaway key, so this checks Airclasp's side and not Freighter's.
+
 **Seen, not fixed:** on the cream "Payment settled" screen the emulator kept Android's three buttons white, so they are hard to see. They still work.
 
 **Not tested:** the real Freighter extension and app, real phones, live hands, a photo held up to the camera, TalkBack, and Bluetooth being switched off halfway.
