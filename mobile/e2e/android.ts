@@ -291,6 +291,9 @@ try {
   for (const phone of phones) {
     const log = await phone.adb('logcat', '-d', '-v', 'time', 'ReactNativeJS:V', 'BluetoothGatt:D', 'BluetoothGattServer:D', 'BtGatt:D', 'chromium:I', '*:S').catch(String)
     console.log(`--- ${phone.name}\n${log.split('\n').slice(-60).join('\n')}`)
+    // Why Android closed the app, if it did.
+    console.log(`${await phone.sh(`dumpsys activity exit-info ${APP} | grep -E 'timestamp|reason|description|rss' | head -20; free -m; uptime`).catch(String)}`)
+    console.log(await phone.adb('logcat', '-d', '-v', 'time', '-b', 'crash,events', 'am_crash:V', 'am_kill:V', 'am_anr:V', 'am_proc_died:V', 'AndroidRuntime:E', 'libc:F', 'DEBUG:F', '*:S').then(text => text.split('\n').slice(-60).join('\n'), String))
   }
 }
 assert.ok(result.settled || result.cameraReaderStarted || result.setAside)
