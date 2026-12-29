@@ -327,6 +327,34 @@ try {
     await payer.find(/^Show your open palm/, 90_000)
     result.cameraReaderStarted = true
     await payer.picture('camera-reader')
+    // The pretend phone's room is never dark, so a test button says it is. The rest is the app's own.
+    const window = async () => (await payer.sh('dumpsys window windows')).split(/Window #\d+/).find(text => text.includes(`${APP}/${APP}.MainActivity`)) ?? ''
+    const ordinary = await window()
+    assert.match(ordinary, /KEEP_SCREEN_ON/, 'the screen may fall asleep during a scan')
+    assert.doesNotMatch(ordinary, /sbrt=/)
+    await payer.press('Pretend it is dark')
+    await payer.find(/your screen is lighting your hand/)
+    await wait(1000)
+    assert.match(await window(), /sbrt=1\.0/, 'the screen is not at full brightness')
+    result.screenLitTheHand = true
+    await payer.picture('dark-room')
+    // Leaving takes the camera away. Coming back has to open it again by itself.
+    await payer.sh('input keyevent 3')
+    await wait(3000)
+    await payer.sh(`am start -n ${APP}/.MainActivity`)
+    await wait(1000)
+    await payer.picture('back-in-the-app')
+    await payer.find(/^Show your open palm/, 90_000)
+    await wait(4000)
+    await payer.picture('camera-opened-again')
+    result.cameraOpenedAgain = true
+    await payer.press('Cancel')
+    await payer.find('Teach it your palm')
+    await wait(1000)
+    const after = await window()
+    assert.doesNotMatch(after, /sbrt=/, 'the brightness was not given back')
+    assert.doesNotMatch(after, /KEEP_SCREEN_ON/)
+    result.brightnessGivenBack = true
   } else if (wallet) await freighter(wallet)
   else await pay()
 } catch (error) {
@@ -343,5 +371,5 @@ try {
     console.log(await phone.adb('logcat', '-d', '-v', 'time', '-b', 'crash,events', 'am_crash:V', 'am_kill:V', 'am_anr:V', 'am_proc_died:V', 'AndroidRuntime:E', 'libc:F', 'DEBUG:F', '*:S').then(text => text.split('\n').slice(-60).join('\n'), String))
   }
 }
-assert.ok(result.settled || result.cameraReaderStarted || result.setAside)
+assert.ok(result.settled || result.brightnessGivenBack || result.setAside)
 process.exit(0)

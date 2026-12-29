@@ -37,11 +37,19 @@ export interface WalletApp {
   disconnect(): Promise<void>
 }
 
+/** The phone's own screen. */
+export interface PhoneScreen {
+  /** Stays awake, and at full brightness if asked, until the returned function is called. */
+  hold(bright: boolean): () => void
+}
+
 /** What a phone, or a pretend phone in the browser, provides to the app. */
 export type Platform = {
   store: KeyValueStore
   secrets: SecretStore
   radio: Radio
+  /** Missing in the browser, which cannot change a screen. */
+  screen?: PhoneScreen
   random(bytes: number): Uint8Array
   /** Internet, not Bluetooth. Payments must work while this is false. */
   online(): boolean

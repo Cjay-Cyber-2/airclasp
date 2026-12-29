@@ -9,7 +9,7 @@ function pair(packetSize = 20, answers = true) {
   const emit = (side: number, event: string, value: unknown) => handlers[side].get(event)?.forEach(run => run(value))
   const sent: string[] = []
   const modules = [0, 1].map(side => ({
-    power: async () => true,
+    screen: async () => {}, power: async () => true,
     listen: async (name: string, suffix: string) => emit(1 - side, 'onPeer', {id: 'phone', name, suffix}),
     stopListening: async () => {}, find: async () => {}, stopFinding: async () => {},
     connect: async () => {

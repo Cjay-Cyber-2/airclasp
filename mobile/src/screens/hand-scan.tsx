@@ -8,7 +8,7 @@ import {feel} from '../ui/haptics.ts'
 import {Button, IconButton, Text} from '../ui/parts.tsx'
 import {PhoneBars} from '../ui/phone-bars.tsx'
 import {color, radius} from '../ui/theme.ts'
-import {useApp, type ScannerProps} from './context.ts'
+import {useApp, useScreen, type ScannerProps} from './context.ts'
 import {hints, scanTitles} from './words.ts'
 
 const PROBLEMS = {
@@ -41,7 +41,10 @@ export function HandScan({mode, detail, instead, onPalms, onCancel}: {
   const captured = hint?.captured ?? 0
   const act = hint?.hint === 'close-hand' || hint?.hint === 'open-hand'
   // In a dark room the screen itself is a lamp, so everything around the picture turns bright.
-  const dark = live && hint?.hint === 'dark'
+  // It stays that way until the scan ends, also when the hand has to be shown again.
+  const [lit, setLit] = useState(false)
+  const dark = live && lit && !problem
+  useScreen(live, dark)
   useEffect(() => { if (!live) setHint(null) }, [live])
   useEffect(() => { if (hint?.hint === 'close-hand') feel('grabArmed') }, [hint?.hint])
 
@@ -50,6 +53,7 @@ export function HandScan({mode, detail, instead, onPalms, onCancel}: {
     setFacing(camera)
     setProblem(null)
     setHint(null)
+    setLit(false)
     setAttempt(attempt + 1)
   }
   const reader = (
@@ -63,18 +67,20 @@ export function HandScan({mode, detail, instead, onPalms, onCancel}: {
         </View>
         <IconButton name="ui/flip" label="Use the other camera" onPress={() => again(facing === 'user' ? 'environment' : 'user')}/>
       </View>
-      <View style={{flex: 1, borderRadius: radius.card, overflow: 'hidden', backgroundColor: color.surface}}>
+      <View style={{flex: 1, marginHorizontal: dark ? '16%' : 0, marginVertical: dark ? 28 : 0, borderRadius: radius.card, overflow: 'hidden', backgroundColor: color.surface}}>
         {!problem && <Scanner key={`${attempt}${facing}`} mode={mode} facing={facing} live={live} onPalms={onPalms} onError={setProblem}
+          onLight={() => setLit(true)}
           onHint={(next, count) => setHint({hint: next, captured: count})}/>}
       </View>
-      <View style={{flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 104, marginTop: 10, padding: 10, paddingRight: 16, borderRadius: radius.card, backgroundColor: act ? color.copper : color.surface}}>
+      <View style={{flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 104, marginTop: 10, padding: 10, paddingRight: 16, borderRadius: radius.card, backgroundColor: act ? color.copper : dark ? '#FFFFFF' : color.surface}}>
         {!problem && <HandSign pose={(hint && POSES[hint.hint]) ?? (mode === 'release' && !hint ? 'fist' : 'open')} size={84}
           tint={act ? 'cream' : 'copper'}/>}
         <View style={{flex: 1, gap: 10}}>
-          <Text kind="heading" announce tone={act ? 'obsidian' : 'cream'} style={problem ? {fontSize: 17} : undefined}>{text}</Text>
+          <Text kind="heading" announce tone={act || dark ? 'obsidian' : 'cream'} style={problem ? {fontSize: 17} : undefined}>{text}</Text>
+          {dark && <Text kind="metadata" tone="obsidian">It’s dark, so your screen is lighting your hand.</Text>}
           {mode === 'enroll' && !problem && (
             <View accessible accessibilityLabel={`${captured} of 3 looks done`} style={{flexDirection: 'row', gap: 6}}>
-              {[0, 1, 2].map(i => <View key={i} style={{flex: 1, height: 6, borderRadius: 3, backgroundColor: i < captured ? color.copper : color.raised}}/>)}
+              {[0, 1, 2].map(i => <View key={i} style={{flex: 1, height: 6, borderRadius: 3, backgroundColor: i < captured ? color.copper : dark ? '#D9D2CC' : color.raised}}/>)}
             </View>
           )}
         </View>

@@ -13,8 +13,10 @@ Cjay tried the app on real phones and asked for the changes below on 29 December
 - **Wallet connection.** On Cjay's phone the first WalletConnect build waited for ever and Varial (Freighter's new name) never opened. The app now has a time limit, says why it stopped, and can try again. MetaMask, Phantom and Solflare are listed with the reason they cannot be used. Cjay has since connected it on a real phone. A connection that stays silent is now replaced by itself.
 - **Screens.** Home, Activity, Wallet and Settings, with Set aside, Add money, Send online, Receipt and How it works pages. The three-piece logo shows loading. No 3D art or glow.
 - **Android only.** The iPhone radio was removed.
-- **Public.** Cjay made this repository public on 29 December. The README links the demo video (two real phones), the launch film (a staged animation) and the direct app download. The hackathon entry has not been submitted yet.
+- **Public.** Cjay made this repository public on 29 December. The README links the demo video (two real phones), the launch film (a staged animation) and the direct app download. The hackathon entry and the Drips application were submitted that evening.
 - **Computer demo with your own hand.** Until the evening of 29 December the demo's ready-made phones knew only the drawn palm, so **My camera** was always refused after **Set up both phones**. Picking My camera now makes Cjay's phone learn the real hand first. Tested with a video as the webcam, not yet by a person at a webcam.
+- **Light, version 0.2.1.** Cjay saw the screen light up their palm in the dark only some of the time, and asked for it every time, plus help in strong light, without touching the palm check. The light used to wait until a palm had already been found, and went out again when anything changed. Now the whole picture is measured, so a dark room lights the screen at full brightness before any hand is found, and it stays lit until that scan ends. This covers teaching, picking up and dropping. A washed-out palm makes the camera darker where the phone allows it. `palm.ts` and `scan.ts` were not changed. **Not tried on real phones yet**, so 0.2.1 is a separate download and the README still links 0.2.0.
+- **Also in 0.2.1.** The screen no longer goes to sleep while paying, being paid or scanning. Leaving the app during a scan and coming back opens the camera again. If nobody is found nearby after 10 seconds, the app says what to check.
 - A receiver with internet looks up a new reserve by itself, also in the middle of a payment. A receiver that has been offline since the reserve was opened cannot check it, so it refuses.
 
 ## Works, and seen working
@@ -37,11 +39,12 @@ Details, and what was not tested, are in [TESTS.md](TESTS.md).
 - **Android first.** The person being paid is the Bluetooth host and the payer connects to them.
 
 ## Next
-1. Repeat the payment on the two real phones and time the first Bluetooth connection and the camera. Record results in TESTS.md.
-2. Try real hands in different light.
-3. Measure the palm check on consenting people, or replace it with a licensed one.
-4. Replace the full reserve list with something smaller for large numbers of users.
-5. Outside review of the contract before any talk of real money.
+1. Try version 0.2.1 on the two real phones, in the dark and in strong light. If it is good, link it in the README.
+2. Repeat the payment on the two real phones and time the first Bluetooth connection and the camera. Record results in TESTS.md.
+3. Try real hands in different light.
+4. Measure the palm check on consenting people, or replace it with a licensed one.
+5. Replace the full reserve list with something smaller for large numbers of users.
+6. Outside review of the contract before any talk of real money.
 
 ## Build verification
-The Android workflow builds the app, pays between two emulated phones, and publishes `airclasp.apk` as release v0.2.0 only when that payment succeeds. See [the latest run](TESTS.md#29-december-2026--version-02).
+The Android workflow builds the app, pays between two emulated phones, and publishes `airclasp.apk` on the Releases page only when that payment succeeds. See [the latest run](TESTS.md#29-december-2026--version-02).

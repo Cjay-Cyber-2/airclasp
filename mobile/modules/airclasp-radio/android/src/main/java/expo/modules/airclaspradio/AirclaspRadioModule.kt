@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
+import android.view.WindowManager
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
@@ -91,6 +92,21 @@ class AirclaspRadioModule : Module() {
     }
     AsyncFunction("close") { link: String, promise: Promise ->
       run(promise) { if (!payee.close(link)) payer.close(link) }
+    }
+
+    // Only this app's own window changes, so the person's brightness setting is never touched.
+    AsyncFunction("screen") { awake: Boolean, bright: Boolean, promise: Promise ->
+      run(promise) {
+        appContext.currentActivity?.window?.apply {
+          if (awake) addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+          else clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+          attributes = attributes.apply {
+            screenBrightness = if (bright) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL
+              else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+          }
+        }
+        null
+      }
     }
 
     OnCreate { context.registerReceiver(switched, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)) }

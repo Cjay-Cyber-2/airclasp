@@ -11,6 +11,8 @@ export type ScannerProps = {
   /** False while the reader only gets itself ready, with the camera off. */
   live: boolean
   onHint: (hint: Hint, captured: number) => void
+  /** The room is too dark for the camera, so the screen should light the hand. Said once per scan. */
+  onLight: () => void
   onPalms: (palms: PalmCode[], simulated: boolean) => void
   onError: (reason: 'denied' | 'missing' | 'busy' | 'failed') => void
 }
@@ -47,6 +49,12 @@ export function useWallet(): WalletState {
 export function useOnline(): boolean {
   const {platform} = useApp().phone
   return useSyncExternalStore(change => platform.onOnline(change), () => platform.online())
+}
+
+/** Keeps the screen from going to sleep while this shows, and at full brightness if asked. */
+export function useScreen(awake: boolean, bright = false) {
+  const {screen} = useApp().phone.platform
+  useEffect(() => awake || bright ? screen?.hold(bright) : undefined, [screen, awake, bright])
 }
 
 /** Runs one async action at a time and keeps its error as plain text. */

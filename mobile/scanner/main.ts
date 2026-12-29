@@ -1,6 +1,7 @@
 // The live palm reader. It runs as its own page so the browser edition and the phone app
 // (inside a web view) use the same code. Video stays on this page: only palm codes leave it.
 import {FilesetResolver, HandLandmarker} from '@mediapipe/tasks-vision'
+import {LightMeter} from '../src/core/light.ts'
 import type {Hand, Point} from '../src/core/palm.ts'
 import {ScanMachine, type ScanMode, type ScanStep} from '../src/core/scan.ts'
 
@@ -54,6 +55,8 @@ async function openCamera() {
     audio: false, video: {facingMode: facing, width: {ideal: 1280}, height: {ideal: 960}},
   })
   addEventListener('pagehide', () => stream.getTracks().forEach(track => track.stop()))
+  // Another app can take the camera in the middle of a scan. Stopping it ourselves does not count.
+  stream.getVideoTracks()[0].addEventListener('ended', () => tell({type: 'error', reason: 'busy'}))
   video.srcObject = stream
   const actual = stream.getVideoTracks()[0].getSettings().facingMode
   const mirrored = (actual ?? facing) !== 'environment'
@@ -61,14 +64,48 @@ async function openCamera() {
   await video.play()
 }
 
-let lit = false
-/** Turns on the camera's own light in a dark room, on cameras that have one. */
-function lamp() {
-  if (lit) return
-  lit = true
+type CameraLight = {torch?: boolean; exposureCompensation?: number}
+type Able = {torch?: boolean; exposureCompensation?: {min: number; max: number}}
+/** Applies the light meter's wishes. A camera that cannot do one of them simply carries on without it. */
+function lighting() {
   const track = (video.srcObject as MediaStream).getVideoTracks()[0]
-  const able = track.getCapabilities?.() as {torch?: boolean} | undefined
-  if (able?.torch) track.applyConstraints({advanced: [{torch: true} as MediaTrackConstraintSet]}).catch(() => {})
+  const able: Able = (track.getCapabilities?.() as Able | undefined) ?? {}
+  const range = able.exposureCompensation
+  const now: CameraLight = {}
+  let lit = false
+  let exposed = 0
+  return (lamp: boolean, exposure: number) => {
+    const before = JSON.stringify(now)
+    if (lamp && !lit) {
+      lit = true
+      // The back camera has its own light. Beside the screen, the screen is the light.
+      if (able.torch) now.torch = true
+      else tell({type: 'light'})
+    }
+    if (exposure !== exposed && range && range.max > range.min) {
+      exposed = exposure
+      now.exposureCompensation = Math.max(range.min, Math.min(range.max, exposure))
+    }
+    if (JSON.stringify(now) !== before) track.applyConstraints({advanced: [now as MediaTrackConstraintSet]}).catch(() => {})
+  }
+}
+
+const LIGHT_EVERY_MS = 150
+const tiny = document.createElement('canvas')
+const tinyContext = tiny.getContext('2d', {willReadFrequently: true})!
+/** A picture small enough to measure many times a second without slowing the reader. */
+function smallFrame() {
+  const width = 48
+  const height = Math.max(1, Math.round(width * video.videoHeight / video.videoWidth))
+  if (tiny.width !== width || tiny.height !== height) Object.assign(tiny, {width, height})
+  tinyContext.drawImage(video, 0, 0, width, height)
+  return {data: grey(tinyContext.getImageData(0, 0, width, height).data), width, height}
+}
+
+function grey(data: Uint8ClampedArray) {
+  const gray = new Uint8Array(data.length / 4)
+  for (let i = 0; i < gray.length; i++) gray[i] = (data[i * 4] * 77 + data[i * 4 + 1] * 150 + data[i * 4 + 2] * 29) >> 8
+  return gray
 }
 
 function pixels() {
@@ -76,9 +113,7 @@ function pixels() {
   if (work.width !== width || work.height !== height) Object.assign(work, {width, height})
   workContext.drawImage(video, 0, 0)
   const {data} = workContext.getImageData(0, 0, width, height)
-  const gray = new Uint8Array(width * height)
-  for (let i = 0; i < gray.length; i++) gray[i] = (data[i * 4] * 77 + data[i * 4 + 1] * 150 + data[i * 4 + 2] * 29) >> 8
-  return {data: gray, width, height}
+  return {data: grey(data), width, height}
 }
 
 const model = openModel()
@@ -89,7 +124,9 @@ async function read() {
     tell({type: 'ready'})
     const machine = new ScanMachine(mode)
     let last = ''
-    lit = false
+    const meter = new LightMeter()
+    const light = lighting()
+    let measured = -Infinity
     const tick = (atMs: number) => {
       if (video.readyState >= 2) {
         const {videoWidth: width, videoHeight: height} = video
@@ -99,7 +136,13 @@ async function read() {
         const side: Hand = found.handedness[0]?.[0].categoryName === 'Left' ? 'right' : 'left'
         const step = machine.next({atMs, width, height, pixels, hand: points ? {side, points} : null})
         report(step)
-        if (step.hint === 'dark') lamp()
+        if (atMs - measured >= LIGHT_EVERY_MS) {
+          measured = atMs
+          const small = smallFrame()
+          const scale = small.width / width
+          const {lamp, exposure} = meter.next(atMs, small, points?.map(p => ({x: p.x * scale, y: p.y * scale})) ?? null)
+          light(lamp, exposure)
+        }
         if (step.palms) return finish(step)
       }
       requestAnimationFrame(tick)

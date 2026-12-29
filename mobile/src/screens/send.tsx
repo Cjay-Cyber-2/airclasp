@@ -9,7 +9,7 @@ import {feel} from '../ui/haptics.ts'
 import {Creases} from '../ui/motion.tsx'
 import {Button, Card, Face, Fact, Header, Moment, Notice, Row, Screen, Text} from '../ui/parts.tsx'
 import {color, radius} from '../ui/theme.ts'
-import {plain, useApp, useNow, useOnline, useWallet} from './context.ts'
+import {plain, useApp, useNow, useOnline, useScreen, useWallet} from './context.ts'
 import {HandScan} from './hand-scan.tsx'
 import {AmountEntry, pretty, readAmount, tidy} from './money.tsx'
 import {EnterPin} from './pin.tsx'
@@ -17,6 +17,8 @@ import {EnterPin} from './pin.tsx'
 const ANSWER_MS = 12_000
 /** A fresh connection sometimes breaks at once. Nothing is agreed yet, so it is safe to try again. */
 const JOIN_TRIES = 3
+/** Phones that are ready usually see each other in a second or two. */
+const SLOW_MS = 10_000
 
 export function Send() {
   const {phone, back} = useApp()
@@ -40,6 +42,7 @@ function Pay({amount, onBack}: {amount: string; onBack: () => void}) {
   const [joining, setJoining] = useState(false)
   /** Goes up when the person leaves, so a connection that is still being made is dropped. */
   const visit = useRef(0)
+  useScreen(true)
 
   const leave = () => {
     visit.current++
@@ -98,6 +101,14 @@ function FindPeople({amount, problem, onPick, onBack}: {
   const [error, setError] = useState<string | null>(null)
   const [picking, setPicking] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const alone = !error && !peers.length
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    setSlow(false)
+    if (!alone) return
+    const timer = setTimeout(() => setSlow(true), SLOW_MS)
+    return () => clearTimeout(timer)
+  }, [alone])
   useEffect(() => {
     let stop = () => {}
     let live = true
@@ -115,6 +126,9 @@ function FindPeople({amount, problem, onPick, onBack}: {
       <Text tone="muted" style={{marginTop: 8}}>
         {peers.length ? 'Check that the last 4 letters match their screen.' : `Ask them to press Receive and type ${pretty(amount)}.`}
       </Text>
+      {slow && !radio.simulated && <Text kind="metadata" tone="muted" announce style={{marginTop: 12}}>
+        Still nobody? Hold the phones close together. On Android 11 or older, Location must be on too.
+      </Text>}
       {(problem ?? error) && <Notice>{problem ?? error}</Notice>}
       <View style={{gap: 10, marginTop: 20}}>
         {peers.map(peer => (

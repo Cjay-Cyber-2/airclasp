@@ -8,6 +8,7 @@ import {Buffer} from 'buffer'
 import walletconnect from '../walletconnect.json'
 import {BluetoothRadio, type RadioModule} from './bluetooth-radio.ts'
 import {explainSilence, freighterPhone, startWalletConnect} from './freighter-phone.ts'
+import {screenHolds} from './screen-holds.ts'
 import type {Platform, SecretName, SecretStore} from './platform.ts'
 
 /** Secure storage keeps small entries, so a palm template is saved in pieces. The count goes last. */
@@ -70,6 +71,7 @@ export function nativePlatform(): Platform {
     store: {get: key => Storage.getItemSync(key), set: (key, value) => Storage.setItemSync(key, value)},
     secrets,
     radio: new BluetoothRadio(moduleRadio, askForBluetooth),
+    screen: screenHolds((awake, bright) => void moduleRadio.screen(awake, bright).catch(() => {})),
     random: getRandomBytes,
     online: () => online,
     onOnline: handler => {

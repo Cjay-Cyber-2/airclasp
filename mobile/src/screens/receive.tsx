@@ -5,7 +5,7 @@ import {MAX_SNAPSHOT_AGE_MS} from '../core/wallet.ts'
 import {feel} from '../ui/haptics.ts'
 import {Button, Face, Moment, Notice, Row, Text} from '../ui/parts.tsx'
 import {color, radius} from '../ui/theme.ts'
-import {plain, useApp, useNow, useOnline, useSync, useWallet} from './context.ts'
+import {plain, useApp, useNow, useOnline, useScreen, useSync, useWallet} from './context.ts'
 import {HandScan} from './hand-scan.tsx'
 import {AmountEntry, pretty, readAmount, tidy} from './money.tsx'
 
@@ -32,6 +32,7 @@ export function Receive() {
 function Listen({amount, onBack}: {amount: string; onBack: () => void}) {
   const {phone} = useApp()
   const {radio} = phone.platform
+  useScreen(true)
   const online = useOnline()
   const {now: sync} = useSync()
   const [session, setSession] = useState<PayeeSession | null>(null)

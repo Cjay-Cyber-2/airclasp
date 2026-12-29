@@ -153,3 +153,14 @@ A fresh copy of this repository was started with `npm run demo`. It installed, b
 | Back to **Drawn hand** | Learns it again, and the next payment passes |
 
 Not tested: a person at a real webcam. Run it with `HAND_VIDEO=hand.y4m CHROME=/path/to/chrome node e2e/demo.ts --offline --camera` from `mobile`.
+
+## Version 0.2.1 · light, evening of 29 December 2026
+| Exercise | Result | Where |
+|---|---|---|
+| A dark room is noticed before any hand is found, and the light never goes out again during that scan | Pass | Automated test |
+| Ordinary light, a passing shadow, or black pictures while the camera opens change nothing | Pass | Automated test |
+| A washed-out palm asks the camera for a darker picture, in steps and within a limit | Pass | Automated test. Chrome's pretend camera has no such setting, so no real camera has done it yet |
+| Teach a palm, pick up and drop, with a camera picture that starts almost black | Pass. The screen lit up in all three scans and the payment finished | Chrome, with a video as the camera |
+| The same payment in ordinary light | Pass, as before | Chrome, with a video as the camera |
+
+The video cannot show how well a real screen lights a real hand. **Not tested on real phones yet.**

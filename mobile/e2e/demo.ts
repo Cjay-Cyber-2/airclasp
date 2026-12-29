@@ -4,6 +4,7 @@
 //   HAND_VIDEO=hand.y4m node e2e/demo.ts --offline --camera
 //                               also pays with "My camera". The video plays as the webcam and
 //                               loops: an open palm, then a fist. Never commit one.
+//   DARK=1                      with a video that starts dark: the screen must light up in all three scans
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {mkdirSync, rmSync, writeFileSync} from 'node:fs'
@@ -34,6 +35,12 @@ const payee = phone('Ada’s phone')
 const press = (where: Page | Locator, name: string) => where.getByRole('button', {name, exact: true}).click()
 const see = (where: Page | Locator, text: string | RegExp, timeout = 10_000) =>
   where.getByText(text).first().waitFor({state: 'visible', timeout})
+/** The screen lights the hand, and is still lit later in the same scan. */
+const lights = async (where: Locator, name: string) => {
+  if (!process.env.DARK) return
+  await see(where, /your screen is lighting your hand/, 30_000)
+  await snap(`dark-${name}`)
+}
 let shot = 0
 const snap = (name: string) => page.screenshot({path: `${shots}/${String(++shot).padStart(2, '0')}-${name}.png`})
 const internet = (owner: string) => page.getByRole('switch', {name: `${owner} internet`}).click()
@@ -82,7 +89,10 @@ async function payByCamera() {
   await see(payer, 'Teach it your palm')
   await press(payer, 'Read my palm')
   await see(payer, 'Learning your palm')
+  await lights(payer, 'teach')
   await payer.getByLabel('1 of 3 looks done').waitFor({timeout: 60_000})
+  // The picture is bright again by now, and the light must not have gone out.
+  if (process.env.DARK) await see(payer, /your screen is lighting your hand/, 300)
   await snap('camera-teach')
   await see(payer, 'USDC ready to pay offline', 60_000)
   await payer.getByRole('button', {name: 'Back'}).click()
@@ -95,9 +105,11 @@ async function payByCamera() {
   await payer.getByRole('button', {name: /^Ada, /}).click()
   await press(payer, 'Continue')
   await type(payer, PIN)
+  await lights(payer, 'grab')
   await see(payer, 'Now close your hand', 60_000)
   await snap('camera-grab')
   await see(payer, 'It’s in your hand', 60_000)
+  await lights(payee, 'release')
   await see(payee, 'Now open your hand', 60_000)
   await snap('camera-release')
   await see(payer, 'Sent to Ada', 60_000)

@@ -21,6 +21,8 @@ export interface RadioModule {
   connect(peerId: string): Promise<string>
   send(link: string, hex: string): Promise<void>
   close(link: string): Promise<void>
+  /** Not radio, but it needs no module of its own. Android undoes it when the app leaves the front. */
+  screen(awake: boolean, bright: boolean): Promise<void>
   addListener<K extends keyof Events>(event: K, handler: Events[K]): {remove(): void}
 }
 

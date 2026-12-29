@@ -15,6 +15,7 @@ export function TestScanner(props: ScannerProps) {
     <View style={{flex: 1}}>
       <NativeScanner {...props}/>
       {props.live && <Button label="Use a drawn hand" kind="quiet" onPress={() => setDrawn(true)}/>}
+      {props.live && <Button label="Pretend it is dark" kind="quiet" onPress={props.onLight}/>}
     </View>
   )
 }
