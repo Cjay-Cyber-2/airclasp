@@ -39,7 +39,7 @@ export function Receipt({direction, id}: {direction: 'in' | 'out'; id: string}) 
       </View>
       <Card style={{paddingBottom: 4}}>
         <Stage done title={direction === 'in' ? `${name} approved it` : 'You approved it'} detail="With a PIN and a matching palm"/>
-        <Stage done={!unsure} title={unsure ? `${name}’s phone never confirmed it` : 'Handed over without internet'} detail={clock(payment.createdAtMs)}/>
+        <Stage done={!unsure} title={unsure ? `${name}’s phone never confirmed it` : 'Handed over, phone to phone'} detail={clock(payment.createdAtMs)}/>
         <Stage last done={settled} title={settled || failed ? status : 'Waiting to settle'} detail={settled ? direction === 'in' ? 'The money is in your wallet' : `The money is in ${name}’s wallet`
           : failed ? 'No money moved' : direction === 'in' ? online ? 'Settling on Stellar now' : 'Your phone settles it when it has internet' : `${name}’s phone settles it when it has internet`}/>
       </Card>
