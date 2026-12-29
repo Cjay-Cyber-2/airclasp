@@ -239,7 +239,7 @@ test('a crash between the debit and the signature releases the money', () => {
 
 test('recipients refuse reserves they cannot verify offline', () => {
   const cases: [Partial<ReserveListing>, RegExp][] = [
-    [{id: '2'}, /newer than your last sync/],
+    [{id: '2'}, /has not seen this set-aside money yet/],
     [{deviceKey: '00'.repeat(32)}, /does not control/],
     [{remaining: units('10')}, /too small/],
     [{closed: true}, /expired/],

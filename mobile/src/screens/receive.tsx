@@ -5,7 +5,7 @@ import {MAX_SNAPSHOT_AGE_MS} from '../core/wallet.ts'
 import {feel} from '../ui/haptics.ts'
 import {Button, Face, Moment, Notice, Row, Text} from '../ui/parts.tsx'
 import {color, radius} from '../ui/theme.ts'
-import {plain, useApp, useNow, useWallet} from './context.ts'
+import {plain, useApp, useNow, useOnline, useSync, useWallet} from './context.ts'
 import {HandScan} from './hand-scan.tsx'
 import {AmountEntry, pretty, readAmount, tidy} from './money.tsx'
 
@@ -13,8 +13,12 @@ export function Receive() {
   const {back} = useApp()
   const {syncedAtMs} = useWallet()
   const now = useNow()
+  const online = useOnline()
+  const {now: sync} = useSync()
   const [typed, setTyped] = useState('')
   const [amount, setAmount] = useState<string | null>(null)
+  // Money set aside a minute ago on the other phone is only accepted once this phone has seen it.
+  useEffect(() => { if (online) sync() }, [online, sync, amount])
   if (amount) return <Listen amount={amount} onBack={() => setAmount(null)}/>
   const stale = syncedAtMs === null || now - syncedAtMs > MAX_SNAPSHOT_AGE_MS
   return (
@@ -28,6 +32,8 @@ export function Receive() {
 function Listen({amount, onBack}: {amount: string; onBack: () => void}) {
   const {phone} = useApp()
   const {radio} = phone.platform
+  const online = useOnline()
+  const {now: sync} = useSync()
   const [session, setSession] = useState<PayeeSession | null>(null)
   const current = useRef<PayeeSession | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -56,7 +62,7 @@ function Listen({amount, onBack}: {amount: string; onBack: () => void}) {
   }, [radio, phone, amount, attempt])
 
   if (session) return <Steps key={session.request.requestId} session={session} amount={amount}
-    onAgain={() => { current.current = null; setSession(null) }}/>
+    onAgain={() => { current.current = null; setSession(null); if (online) sync() }}/>
   return (
     <Moment mood={error ? 'apart' : 'loop'} amount={pretty(amount)} title={error ? 'Not ready yet' : 'Waiting for them to pay'}
       detail={error ? undefined : 'Ask them to press Send and choose you. Keep this screen open.'}
