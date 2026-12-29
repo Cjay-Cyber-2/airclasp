@@ -67,7 +67,7 @@ async function connect(where: Locator, name: string, key: Keypair, pays: boolean
   await see(where, 'Type it once more')
   await type(where, '1234')
   await see(where, 'Connect a wallet')
-  await press(where, /^Freighter/)
+  await press(where, /^Varial/)
   await see(where, 'Teach it your palm', 120_000)
   if (pays) {
     await press(where, 'Read my palm')
@@ -82,7 +82,7 @@ try {
   await connect(payee, 'Ada', keys.ada, false)
   await snap('both-connected')
   await payer.getByRole('tab', {name: 'Wallet', exact: true}).click()
-  await see(payer, 'Freighter')
+  await see(payer, 'Varial (Freighter)')
   await snap('wallet')
   await payer.getByRole('tab', {name: 'Home', exact: true}).click()
 
