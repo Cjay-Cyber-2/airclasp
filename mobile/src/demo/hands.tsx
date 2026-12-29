@@ -1,11 +1,10 @@
 import {useState} from 'react'
 import {View} from 'react-native'
-import Svg from 'react-native-svg'
+import {classifyPose} from '../core/palm.ts'
 import type {ScannerProps} from '../screens/context.ts'
-import {HandShape} from '../ui/hand.tsx'
+import {Hand} from '../ui/hand.tsx'
 import {Button, Text} from '../ui/parts.tsx'
-import {color} from '../ui/theme.ts'
-import {drawnFrame, SIZE, type DrawnFrame} from './drawn-frames.ts'
+import {drawnFrame, type DrawnFrame} from './drawn-frames.ts'
 import {useDrawnHand} from './use-drawn-hand.ts'
 
 /** A drawn hand for people without a camera. Same reader rules, clearly labelled. */
@@ -15,9 +14,9 @@ export function DrawnHand(props: ScannerProps & {person: number}) {
   const {points} = (frame ?? drawnFrame(props.mode, props.person, 0)).hand!
   return (
     <View style={{flex: 1, alignItems: 'center', justifyContent: 'flex-end', padding: 14}}>
-      <Svg style={{position: 'absolute', inset: 0, opacity: shown ? 1 : 0.25}} viewBox={`0 0 ${SIZE.width} ${SIZE.height}`}>
-        <HandShape points={points} tint="#E3B79C" shade={color.surface}/>
-      </Svg>
+      <View style={{position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', opacity: shown ? 1 : 0.3}}>
+        <Hand closed={classifyPose(points) === 'fist'} size={300} tint="cream"/>
+      </View>
       <Text kind="metadata" tone="muted" style={{position: 'absolute', top: 12, fontSize: 12}}>Simulated hand</Text>
       {!shown && <Button label={action} kind="light" onPress={show}/>}
     </View>

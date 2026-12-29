@@ -97,6 +97,8 @@ No stranger was accepted. The check it replaced missed 23% of torch-lit palms an
 - Without the Freighter extension, connecting waited for ever.
 - The older Freighter library dropped the account to sign with, so Freighter used whichever one was open.
 
+**Tried by Cjay on a real Android phone, 29 December:** the app installs and opens, and the wallet page rightly says Freighter needs its project ID. The first hand drawing looked thin, so every hand is now a rendered 3D one (`assets/hand`).
+
 **Seen, not fixed:** on the cream "Payment settled" screen the emulator kept Android's three buttons white, so they are hard to see. They still work.
 
 **Not tested:** the real Freighter extension and app, real phones, live hands, a photo held up to the camera, TalkBack, and Bluetooth being switched off halfway.

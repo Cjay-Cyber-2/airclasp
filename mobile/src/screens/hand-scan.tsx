@@ -61,9 +61,9 @@ export function HandScan({mode, detail, onPalms, onCancel}: {
         {!problem && <Scanner key={`${attempt}${facing}`} mode={mode} facing={facing} onPalms={onPalms} onError={setProblem}
           onHint={(next, count) => setHint({hint: next, captured: count})}/>}
       </View>
-      <View style={{flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 104, marginTop: 10, padding: 14, borderRadius: radius.card, backgroundColor: act ? color.copper : color.surface}}>
-        {!problem && <HandSign pose={(hint && POSES[hint.hint]) ?? (mode === 'release' && !hint ? 'fist' : 'open')} size={70}
-          tint={act ? color.obsidian : color.copper} shade={act ? color.copper : color.surface}/>}
+      <View style={{flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 104, marginTop: 10, padding: 10, paddingRight: 16, borderRadius: radius.card, backgroundColor: act ? color.copper : color.surface}}>
+        {!problem && <HandSign pose={(hint && POSES[hint.hint]) ?? (mode === 'release' && !hint ? 'fist' : 'open')} size={84}
+          tint={act ? 'cream' : 'copper'}/>}
         <View style={{flex: 1, gap: 10}}>
           <Text kind="heading" announce tone={act ? 'obsidian' : 'cream'} style={problem ? {fontSize: 17} : undefined}>{text}</Text>
           {mode === 'enroll' && !problem && (

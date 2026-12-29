@@ -66,8 +66,8 @@ function FirstSteps() {
     <View style={{flexDirection: 'row', gap: 10}}>
       {STEPS.map(({pose, title, detail}, i) => (
         <View key={title} accessible style={{flex: 1, borderRadius: radius.row, paddingVertical: 16, paddingHorizontal: 6, alignItems: 'center', backgroundColor: i === 2 ? color.cream : color.surface}}>
-          {pose ? <HandSign pose={pose} size={66} tint={color.copper} shade={color.surface}/>
-            : <View style={{height: 66, justifyContent: 'center'}}><Creases size={42} tint={color.obsidian} mood="rest"/></View>}
+          {pose ? <HandSign pose={pose} size={78}/>
+            : <View style={{height: 78, justifyContent: 'center'}}><Creases size={42} tint={color.obsidian} mood="rest"/></View>}
           <Text weight="semibold" tone={i === 2 ? 'obsidian' : 'cream'} style={{marginTop: 8}}>{title}</Text>
           <Text kind="metadata" tone={i === 2 ? 'obsidian' : 'muted'} style={{textAlign: 'center'}}>{detail}</Text>
         </View>

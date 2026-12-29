@@ -2,7 +2,7 @@ import {ScanMachine, type Frame, type ScanMode, type ScanStep} from '../core/sca
 import type {GrayImage, PalmCode} from '../core/palm.ts'
 import {drawPalm, handPoints, type View} from '../core/synthetic-hand.ts'
 
-export const SIZE = {width: 480, height: 640}
+const SIZE = {width: 480, height: 640}
 export const OWNER = 1
 export const STRANGER = 2
 export const FRAME_MS = 50

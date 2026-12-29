@@ -1,4 +1,4 @@
-// A drawn hand for tests, for the "Simulated hand" and for the small hand signs on screen. Its palm
+// A drawn hand for tests and for the "Simulated hand". Its palm
 // goes through the same code as a camera frame, and a payment made with it is always labelled.
 import type {GrayImage, Point} from './palm.ts'
 

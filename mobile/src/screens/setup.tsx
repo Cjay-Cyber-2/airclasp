@@ -77,8 +77,8 @@ export function Enroll({onDone, onCancel}: {onDone: () => void; onCancel: () => 
       <Button label="Read my palm" onPress={() => setReading(true)}/>
       <Button label="Not now" kind="plain" onPress={onCancel}/>
     </>}>
-      <View style={{backgroundColor: color.surface, borderRadius: radius.card, alignItems: 'center', paddingVertical: 30, marginTop: 8}}>
-        <HandSign pose="open" size={180} tint={color.copper} shade={color.surface}/>
+      <View style={{backgroundColor: color.surface, borderRadius: radius.card, alignItems: 'center', paddingTop: 24, marginTop: 8}}>
+        <HandSign pose="open" size={250}/>
       </View>
       <Text kind="title" style={{marginTop: 28}}>Teach it your palm</Text>
       <Text tone="muted" style={{marginTop: 10}}>
