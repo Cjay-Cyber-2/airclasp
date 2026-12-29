@@ -58,7 +58,7 @@ let shot = 0
 const snap = (name: string) => page.screenshot({path: `${shots}/${String(++shot).padStart(2, '0')}-${name}.png`})
 const internet = (owner: string) => page.getByRole('switch', {name: `${owner} internet`}).click()
 
-async function connect(where: Locator, name: string, key: Keypair) {
+async function connect(where: Locator, name: string, key: Keypair, pays: boolean) {
   selected = key
   await press(where, 'Get started')
   await where.getByLabel('Your name').fill(name)
@@ -68,13 +68,18 @@ async function connect(where: Locator, name: string, key: Keypair) {
   await type(where, '1234')
   await see(where, 'Connect a wallet')
   await press(where, /^Freighter/)
-  await see(where, `Hi, ${name}`, 120_000)
+  await see(where, 'Teach it your palm', 120_000)
+  if (pays) {
+    await press(where, 'Read my palm')
+    await press(where, 'Show the drawn hand')
+  } else await press(where, 'Not now')
+  await see(where, `Hi, ${name}`)
 }
 
 try {
   await page.goto(`http://localhost:${port}`)
-  await connect(payer, 'Cjay', keys.cjay)
-  await connect(payee, 'Ada', keys.ada)
+  await connect(payer, 'Cjay', keys.cjay, true)
+  await connect(payee, 'Ada', keys.ada, false)
   await snap('both-connected')
   await payer.getByRole('tab', {name: 'Wallet', exact: true}).click()
   await see(payer, 'Freighter')
@@ -86,11 +91,6 @@ try {
   await press(payer, 'Set aside')
   await see(payer, 'Set aside. You can pay offline now', 120_000)
   await press(payer, 'Done')
-  await press(payer, 'Send')
-  await press(payer, 'Read my palm')
-  await press(payer, 'Show the drawn hand')
-  await see(payer, 'USDC ready to pay offline')
-  await payer.getByRole('button', {name: 'Back'}).click()
   await press(payee, 'Sync now')
   await payee.getByText('Up to date').waitFor({timeout: 60_000})
   await page.waitForTimeout(1500)
