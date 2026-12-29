@@ -164,3 +164,27 @@ Not tested: a person at a real webcam. Run it with `HAND_VIDEO=hand.y4m CHROME=/
 | The same payment in ordinary light | Pass, as before | Chrome, with a video as the camera |
 
 The video cannot show how well a real screen lights a real hand. **Not tested on real phones yet.**
+
+### Everyday hands and places, same evening
+One new photo each of 50 people (COEP research palms), changed on a computer to look like each case, read by the real hand finder and the unchanged palm code. "Read" means at least one look was close enough. Each photo was also compared with 3 other people.
+
+| Case | Owner read | Strangers accepted |
+|---|---|---|
+| Ordinary photo | 50 of 50 | 0 of 150 |
+| Palm darkened to about 55% and 35% of its brightness, for deeper skin and weak light | 50 and 50 of 50 | 0 of 300 |
+| Very dark and grainy, no light on | 9 of 50, and in 31 no hand was found. This is what the new light is for | 0 of 57 |
+| Strong sun | 50 of 50 | 0 of 150 |
+| Bright window behind the hand | 50 of 50 | 0 of 150 |
+| Hard shadow across half the palm | **37 of 50** | 0 of 141 |
+| Blue light, yellow light | 50 and 50 of 50 | 0 of 300 |
+| Cheap, low-detail camera | 50 of 50 | 0 of 150 |
+| Hand small in the picture | 50 of 50 | 0 of 150 |
+| A plaster, or one long cut | 50 and 50 of 50 | 0 of 300 |
+| Wet, with shiny drops | **10 of 50** | 0 of 150 |
+| Dirty, with dark patches | **10 of 50** | 0 of 150 |
+| New henna or ink over the whole palm | **1 of 50** | 0 of 150 |
+| Taught with that henna, then paid with it | 50 of 50 | **138 of 150 when the other person wore exactly the same design in the same place** |
+
+So a wet, dirty, henna-covered or half-shaded palm is often refused, which sends nothing, and a palm must be taught bare. The app now says both. The henna result is the worst case, and the payer's PIN still comes first. These are edited photos, not real hands: darkening a photo is not the same as testing people with every skin tone, and that still has to be done.
+
+Not tested at all: gloves (expected to fail), missing or bandaged fingers, and very small children's hands. The payment also needs a hand that can open and close. **Someone who cannot do that cannot pay by hand yet.**

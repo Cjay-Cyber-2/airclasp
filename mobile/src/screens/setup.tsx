@@ -84,6 +84,9 @@ export function Enroll({onDone, onCancel}: {onDone: () => void; onCancel: () => 
       <Text tone="muted" style={{marginTop: 10}}>
         The lines on your palm become a code that is locked on this phone. No picture is kept. You do this once, before your first payment.
       </Text>
+      <Text tone="muted" style={{marginTop: 10}}>
+        Use a clean, dry, bare hand. Water, dirt, henna or ink can hide the lines. If your palm changes, teach it again in Settings.
+      </Text>
       {task.error && <Notice>{task.error}</Notice>}
     </Screen>
   )

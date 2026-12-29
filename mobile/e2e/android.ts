@@ -348,8 +348,9 @@ try {
     await wait(4000)
     await payer.picture('camera-opened-again')
     result.cameraOpenedAgain = true
+    // Cancelling during the first run goes on to Home. The palm can be taught later.
     await payer.press('Cancel')
-    await payer.find('Teach it your palm')
+    await payer.find('Ready to pay offline')
     await wait(1000)
     const after = await window()
     assert.doesNotMatch(after, /sbrt=/, 'the brightness was not given back')

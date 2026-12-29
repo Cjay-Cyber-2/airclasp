@@ -204,7 +204,7 @@ function Steps({session, joining, amount, problem, onLeave}: {
       <Text kind="metadata" tone="muted" style={{marginTop: 16}}>Next: your PIN, then your hand.</Text>
     </Screen>
   ) : mismatch ? (
-    <Moment mood="apart" title="That palm didn’t match" detail="Nothing was sent."
+    <Moment mood="apart" title="That palm didn’t match" detail="Nothing was sent. Use the hand you taught it, clean and dry, and wipe the camera. New henna, ink or a cut on your palm? Teach it again in Settings."
       footer={<><Button label="Try again" onPress={() => setMismatch(false)}/><Button label="Cancel" kind="plain" onPress={onLeave}/></>}/>
   ) : undefined
   if (state.step === 'accepted' || state.step === 'approved') return (
@@ -218,7 +218,7 @@ function Steps({session, joining, amount, problem, onLeave}: {
   if (state.step === 'armed') return (
     <Moment bold mood="clasp" amount={pretty(amount)} title="It’s in your hand" detail={`Keep your fist closed, hold it over ${name}’s phone, then open it.`}
       footer={<Button label="Cancel" kind="dark" onPress={onLeave}/>}>
-      {state.retry && <Text tone="obsidian" weight="bold" announce style={{marginTop: 14}}>That hand didn’t match. Nothing was sent. Close your fist and try once more.</Text>}
+      {state.retry && <Text tone="obsidian" weight="bold" announce style={{marginTop: 14}}>That hand didn’t match. Nothing was sent. Wipe your palm and their camera, close your fist and try once more.</Text>}
     </Moment>
   )
   if (state.step === 'sending') return <Moment amount={pretty(amount)} title={`Handing it to ${name}`} detail="Waiting for their phone to save it"/>
