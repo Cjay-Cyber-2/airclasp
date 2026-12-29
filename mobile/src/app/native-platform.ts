@@ -1,21 +1,23 @@
 import {requireNativeModule} from 'expo'
-import {getRandomBytes} from 'expo-crypto'
-import * as Lock from 'expo-local-authentication'
+import {getRandomBytes, getRandomValues} from 'expo-crypto'
 import * as Network from 'expo-network'
 import * as SecureStore from 'expo-secure-store'
 import {Storage} from 'expo-sqlite/kv-store'
-import {Alert, Linking, PermissionsAndroid, Platform as Device, type Permission} from 'react-native'
+import {Linking, PermissionsAndroid, Platform as Device, type Permission} from 'react-native'
+import {Buffer} from 'buffer'
+import walletconnect from '../walletconnect.json'
 import {BluetoothRadio, type RadioModule} from './bluetooth-radio.ts'
+import {freighterPhone, startWalletConnect} from './freighter-phone.ts'
 import type {Platform, SecretName, SecretStore} from './platform.ts'
 
 /** Secure storage keeps small entries, so a palm template is saved in pieces. The count goes last. */
 const PIECE = 1800
 const options = {keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY}
 const secrets: SecretStore = {
-  async removePalm() {
-    const count = Number(await SecureStore.getItemAsync('palm', options) ?? 0)
-    for (let i = 0; i < count; i++) await SecureStore.deleteItemAsync(`palm.${i}`, options)
-    await SecureStore.deleteItemAsync('palm', options)
+  async remove(name: SecretName) {
+    const count = Number(await SecureStore.getItemAsync(name, options) ?? 0)
+    for (let i = 0; i < count; i++) await SecureStore.deleteItemAsync(`${name}.${i}`, options)
+    await SecureStore.deleteItemAsync(name, options)
   },
   async get(name: SecretName) {
     const count = Number(await SecureStore.getItemAsync(name, options) ?? 0)
@@ -31,7 +33,6 @@ const secrets: SecretStore = {
 }
 
 async function askForBluetooth(): Promise<boolean> {
-  if (Device.OS === 'ios') return true
   const {BLUETOOTH_SCAN, BLUETOOTH_ADVERTISE, BLUETOOTH_CONNECT, ACCESS_FINE_LOCATION} = PermissionsAndroid.PERMISSIONS
   const wanted: Permission[] = Number(Device.Version) >= 31
     ? [BLUETOOTH_SCAN, BLUETOOTH_ADVERTISE, BLUETOOTH_CONNECT] : [ACCESS_FINE_LOCATION]
@@ -39,34 +40,12 @@ async function askForBluetooth(): Promise<boolean> {
   return wanted.every(permission => answers[permission] === PermissionsAndroid.RESULTS.GRANTED)
 }
 
-const moduleRadio = requireNativeModule<RadioModule>('AirclaspRadio')
-let lastPrompt = 0
-async function power() {
-  const enabled = moduleRadio.power ? await moduleRadio.power() : moduleRadio.isOn!()
-  if (!enabled && Date.now() - lastPrompt > 5000) {
-    lastPrompt = Date.now()
-    Alert.alert('Turn on Bluetooth', 'Use Bluetooth for nearby payments. Your wallet and history work without it.', [
-      {text: 'Later', style: 'cancel'},
-      {text: 'Settings', onPress: () => {
-        const task = Device.OS === 'android' ? Linking.sendIntent('android.settings.BLUETOOTH_SETTINGS') : Linking.openSettings()
-        void task.catch(() => {})
-      }},
-    ])
-  }
-  return enabled
-}
+// WalletConnect expects these to exist, as they do in a browser.
+const world = globalThis as {crypto?: object; Buffer?: typeof Buffer}
+world.crypto ??= {getRandomValues}
+world.Buffer ??= Buffer
 
-async function unlock(reason: string): Promise<boolean> {
-  const emulator = process.env.EXPO_PUBLIC_DRAWN_HAND === '1'
-  const level = await Lock.getEnrolledLevelAsync()
-  if (level === Lock.SecurityLevel.NONE || (!emulator && level < Lock.SecurityLevel.BIOMETRIC_STRONG)) {
-    throw new Error('Set up Face ID or a strong fingerprint or face unlock on this phone first.')
-  }
-  return (await Lock.authenticateAsync({
-    promptMessage: reason, cancelLabel: 'Not now', disableDeviceFallback: !emulator,
-    biometricsSecurityLevel: emulator ? 'weak' : 'strong',
-  })).success
-}
+const moduleRadio = requireNativeModule<RadioModule>('AirclaspRadio')
 
 export function nativePlatform(): Platform {
   // Assume a connection until told otherwise. A wrong guess only means a failed sync.
@@ -83,13 +62,15 @@ export function nativePlatform(): Platform {
   return {
     store: {get: key => Storage.getItemSync(key), set: (key, value) => Storage.setItemSync(key, value)},
     secrets,
-    radio: new BluetoothRadio(moduleRadio, askForBluetooth, power),
+    radio: new BluetoothRadio(moduleRadio, askForBluetooth),
     random: getRandomBytes,
     online: () => online,
     onOnline: handler => {
       listeners.add(handler)
       return () => void listeners.delete(handler)
     },
-    unlock,
+    freighter: walletconnect.projectId
+      ? freighterPhone({start: () => startWalletConnect(walletconnect.projectId), open: url => Linking.openURL(url)})
+      : {unavailable: 'Connecting Freighter on a phone is not ready in this build. Use the Airclasp wallet for now'},
   }
 }

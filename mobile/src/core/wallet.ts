@@ -49,10 +49,17 @@ export type Incoming = {
   simulatedHand: boolean
 }
 
+/** `airclasp` keeps the account's key on this phone. Any other wallet signs in its own app. */
+export type WalletKind = 'airclasp' | 'freighter'
+
 export type WalletState = {
   version: 1
   name: string
   account: string | null
+  kind: WalletKind
+  /** The connected wallet's signed word that this phone may ask for payments. */
+  receiveProof: string
+  xlmBalance: string | null
   walletBalance: string | null
   reserve: ReserveListing | null
   listings: ReserveListing[]
@@ -62,7 +69,7 @@ export type WalletState = {
 }
 
 const EMPTY: WalletState = {
-  version: 1, name: '', account: null, walletBalance: null, reserve: null,
+  version: 1, name: '', account: null, kind: 'airclasp', receiveProof: '', xlmBalance: null, walletBalance: null, reserve: null,
   listings: [], syncedAtMs: null, outgoing: [], incoming: [],
 }
 
@@ -90,7 +97,7 @@ export class Wallet {
   constructor(store: KeyValueStore) {
     this.#store = store
     const saved = store.get(STATE_KEY)
-    this.#state = saved ? JSON.parse(saved) as WalletState : EMPTY
+    this.#state = saved ? {...EMPTY, ...JSON.parse(saved) as WalletState} : EMPTY
     // A debit with no saved signature was interrupted before anything could be sent.
     const kept = this.#state.outgoing.filter(payment => payment.signed)
     if (kept.length !== this.#state.outgoing.length) this.#update({outgoing: kept})
@@ -110,8 +117,15 @@ export class Wallet {
     for (const listener of this.#listeners) listener()
   }
 
+  setName(name: string) { this.#update({name}) }
   setProfile(name: string, account: string) { this.#update({name, account}) }
-  setWalletBalance(units: string) { this.#update({walletBalance: units}) }
+
+  /** Use another account. Payments already held stay, because they name the account they pay. */
+  connect(kind: WalletKind, account: string, receiveProof: string) {
+    const same = account === this.#state.account
+    this.#update({kind, account, receiveProof, ...(same ? {} : {walletBalance: null, xlmBalance: null, reserve: null})})
+  }
+  setWalletBalance(usdc: string, xlm: string) { this.#update({walletBalance: usdc, xlmBalance: xlm}) }
 
   setReserve(reserve: ReserveListing | null) { this.#update({reserve}) }
 

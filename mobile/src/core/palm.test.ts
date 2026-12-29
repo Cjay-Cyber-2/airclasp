@@ -35,10 +35,9 @@ test('the same drawn palm matches when moved, turned, resized and relit', () => 
 
 test('different drawn palms do not match', () => {
   const views = Array.from({length: 12}, (_, person) => describePalm(drawPalm(person + 1, SIZE), handPoints('open', SIZE)))
-  const codes = views.map(view => view[0])
-  for (let i = 0; i < codes.length; i++) {
+  for (let i = 0; i < views.length; i++) {
     for (let j = 0; j < i; j++) {
-      const distance = Math.min(...views[i].map(view => palmDistance(view, codes[j])))
+      const distance = palmDistance(views[i], views[j])
       assert.ok(distance > MATCH_THRESHOLD, `${i} and ${j} gave ${distance}`)
     }
   }
@@ -48,22 +47,30 @@ test('templates need three agreeing scans of one hand', () => {
   const cells = [encodePalm(scan(1))]
   const capture = {hand: 'right' as const, cells}
   assert.throws(() => buildTemplate([capture], 0), /three times/)
-  assert.throws(() => buildTemplate([capture, capture, {...capture, hand: 'left'}], 0), /same hand/)
   assert.throws(() => buildTemplate([capture, capture, {...capture, cells: [encodePalm(scan(2))]}], 0), /agree/)
   const template = buildTemplate([capture, capture, capture], 0)
   assert.ok(matchesPalm(template, capture))
-  assert.ok(!matchesPalm(template, {...capture, hand: 'left'}))
+  // The model often calls a right hand a left one in poor light, so the label decides nothing.
+  assert.ok(matchesPalm(template, {...capture, hand: 'left'}))
   assert.ok(!matchesPalm(template, {hand: 'right', cells: ['x'.repeat(1024)]}))
 })
 
-test('a palm turned while its finger joints stay put is still matched', () => {
-  const drawn = drawPalm(1, SIZE, {angle: 0.14})
-  const cells = describePalm(drawn, handPoints('open', SIZE))
-  const plain = [cells[0]]
-  const template = {hand: 'right' as const, samples: [encodePalm(scan(1))]}
-  assert.ok(matchesPalm(template, {hand: 'right', cells}))
-  assert.ok(palmDistance(template.samples[0], plain[0]) > Math.min(...cells.map(c => palmDistance(template.samples[0], c))))
-  assert.ok(!matchesPalm(template, {hand: 'right', cells: Array(500).fill(cells[0])}))
+test('a palm turned while its finger joints stay put is still matched, and one good look is enough', () => {
+  const turned = describePalm(drawPalm(1, SIZE, {angle: 0.14}), handPoints('open', SIZE))
+  const stranger = encodePalm(scan(2))
+  const template = {samples: [encodePalm(scan(1))]}
+  assert.ok(matchesPalm(template, {hand: 'right', cells: [stranger, turned]}))
+  assert.ok(!matchesPalm(template, {hand: 'right', cells: [stranger]}))
+  assert.ok(!matchesPalm(template, {hand: 'right', cells: Array(500).fill(turned)}), 'a flood of guesses is refused')
+})
+
+test('torch light in a dark room does not change the lines', () => {
+  const lit = scan(1)
+  const torch = lit.map((tone, i) => {
+    const [x, y] = [i % 128 / 128 - 0.3, Math.floor(i / 128) / 128 - 0.6]
+    return Math.min(255, tone * (0.25 + 1.3 * Math.exp(-(x * x + y * y) / 0.2)))
+  })
+  assert.ok(palmDistance(encodePalm(lit), encodePalm(torch)) < MATCH_THRESHOLD)
 })
 
 test('blank and blurred views are too soft to use', () => {

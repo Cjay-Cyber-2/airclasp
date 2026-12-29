@@ -12,8 +12,8 @@ type Events = {
 }
 /** modules/airclasp-radio. It moves packets and decides nothing. */
 export interface RadioModule {
-  isOn?(): boolean
-  power?(): Promise<boolean>
+  /** True once Bluetooth is on. Android shows its own one-tap question first if it is off. */
+  power(): Promise<boolean>
   listen(name: string, suffix: string): Promise<void>
   stopListening(): Promise<void>
   find(): Promise<void>
@@ -74,15 +74,13 @@ class BluetoothLink implements Link {
 export class BluetoothRadio implements Radio {
   readonly simulated = false
   readonly #radio: RadioModule
-  readonly #power: () => Promise<boolean>
   readonly #askPermission: () => Promise<boolean>
   #links = new Map<string, BluetoothLink>()
   /** Links this phone asked for and is still waiting on. */
   #dialing = new Map<string, {open: (link: Link) => void; fail: (error: Error) => void}>()
   #onLink: ((link: Link) => void) | null = null
 
-  constructor(radio: RadioModule, askPermission: () => Promise<boolean>, power = async () => radio.isOn?.() ?? false) {
-    this.#power = power
+  constructor(radio: RadioModule, askPermission: () => Promise<boolean>) {
     this.#radio = radio
     this.#askPermission = askPermission
     radio.addListener('onOpen', ({link, packetSize}) => {
@@ -105,7 +103,7 @@ export class BluetoothRadio implements Radio {
 
   async prepare() {
     if (!await this.#askPermission()) throw new Error('Airclasp needs the Nearby devices permission to reach the other phone')
-    if (!await this.#power()) throw new Error('Turn on Bluetooth and try again')
+    if (!await this.#radio.power()) throw new Error('Airclasp needs Bluetooth to reach the other phone. Press Try again and allow it')
   }
 
   listen(self: Omit<Peer, 'id'>, onLink: (link: Link) => void, onError: (reason: string) => void) {

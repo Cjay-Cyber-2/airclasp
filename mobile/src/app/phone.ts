@@ -1,12 +1,13 @@
 import {ed25519} from '@noble/curves/ed25519.js'
-import {Chain, ChainError, ContractError, type Network} from '../chain/chain.ts'
+import {Chain, keySigner, type Network, type Signer} from '../chain/chain.ts'
 import {sync} from '../chain/sync.ts'
 import {fromHex, toHex} from '../core/bytes.ts'
-import {buildTemplate, type PalmCode, type PalmTemplate} from '../core/palm.ts'
+import {buildTemplate, PALM_VERSION, type PalmCode, type PalmTemplate} from '../core/palm.ts'
+import {PinGuard, sealPin} from '../core/pin.ts'
 import {PayeeSession, PayerSession, type Environment, type Link} from '../core/protocol.ts'
-import {paymentId, type PaymentRequest} from '../core/request.ts'
-import {Wallet} from '../core/wallet.ts'
-import type {Peer, Platform} from './platform.ts'
+import {mayReceive, paymentId, receiveMessage, type PaymentRequest} from '../core/request.ts'
+import {Wallet, type WalletKind} from '../core/wallet.ts'
+import type {Peer, Platform, WalletApp} from './platform.ts'
 
 export const START_BALANCE = '200'
 const RESERVE_DAYS = 7
@@ -20,138 +21,220 @@ export class Phone {
   readonly chain: Chain
   readonly platform: Platform
   readonly #network: Network
-  #accountSecret: Uint8Array | null = null
-  #deviceSecret: Uint8Array | null = null
+  readonly #guard: PinGuard
+  /** This phone's own Stellar key. It pays network fees, and it is the account of the built-in wallet. */
+  #phoneSecret: Uint8Array | null = null
+  /** Reserve keys by account, so changing wallets and back keeps the money set aside usable. */
+  #deviceKeys: Record<string, string> = {}
   #template: PalmTemplate | null = null
+  #pin: string | null = null
   #syncing: Promise<void> | null = null
 
   constructor(platform: Platform, network: Network) {
     this.platform = platform
     this.#network = network
+    this.#guard = new PinGuard(platform.store)
     this.wallet = new Wallet(platform.store)
     this.chain = new Chain(network, () => platform.online())
   }
 
   get hasPalm() { return this.#template !== null }
+  get hasPin() { return this.#pin !== null }
 
   async load() {
-    const [account, device, palm] = await Promise.all(
-      (['account', 'device', 'palm'] as const).map(name => this.platform.secrets.get(name)))
-    this.#accountSecret = account ? fromHex(account) : null
-    this.#deviceSecret = device ? fromHex(device) : null
-    this.#template = palm ? JSON.parse(palm) as PalmTemplate : null
+    const [phone, device, palm, pin] = await Promise.all(
+      (['account', 'device', 'palm', 'pin'] as const).map(name => this.platform.secrets.get(name)))
+    this.#phoneSecret = phone ? fromHex(phone) : null
+    const {account} = this.wallet.state
+    this.#deviceKeys = !device ? {} : device.startsWith('{') ? JSON.parse(device) as Record<string, string>
+      : account ? {[account]: device} : {}
+    this.#template = palm ? readTemplate(palm) : null
+    this.#pin = pin
   }
 
-  /** Keys are saved before the network is touched, so a retry carries on with the same account. */
-  async createWallet(name: string) {
-    if (!this.#accountSecret) {
-      const secret = this.platform.random(32)
-      await this.platform.secrets.set('account', toHex(secret))
-      this.#accountSecret = secret
+  // The app's own PIN
+
+  async setPin(pin: string) {
+    const sealed = sealPin(pin, this.platform.random(16))
+    await this.platform.secrets.set('pin', sealed)
+    this.#guard.reset()
+    this.#pin = sealed
+  }
+
+  /** Throws a plain reason when it is wrong. */
+  checkPin(pin: string) {
+    if (!this.#pin) throw new Error('Set your PIN first')
+    this.#guard.check(this.#pin, pin, Date.now())
+  }
+
+  // The wallet
+
+  /**
+   * Connect a wallet, or change to another one. The phone's key is saved before the network
+   * is touched, so a retry carries on with the same account.
+   */
+  async connect(kind: WalletKind, say: (step: string) => void = () => {}) {
+    const helper = keySigner(await this.#makePhoneKey(), this.#network.networkPassphrase)
+    if (kind === 'airclasp') {
+      say('Making your account on Stellar')
+      await this.chain.ensureAccount(helper.address)
+      if ((await this.chain.balance(helper.address)).usdc === '0') {
+        say('Adding test USDC')
+        await this.chain.getTestUsdc(helper, START_BALANCE)
+      }
+      this.wallet.connect('airclasp', helper.address, '')
+    } else {
+      const app = this.#walletApp()
+      say('Waiting for Freighter. Approve the connection there')
+      const account = await app.connect()
+      say('Checking your account on Stellar')
+      await Promise.all([this.chain.ensureAccount(account), this.chain.ensureAccount(helper.address)])
+      say('One more yes in Freighter, so this phone can receive for you')
+      const key = this.#phoneKey()
+      const proof = await app.signText(account, receiveMessage(account, key))
+      if (!mayReceive(account, key, proof)) throw new Error('Freighter signed with a different account. Try again')
+      this.wallet.connect('freighter', account, proof)
     }
-    const {value: account} = await this.chain.createAccount(this.#accountSecret, START_BALANCE)
-    this.wallet.setProfile(name.trim(), account)
     await this.sync()
   }
 
+  /** The built-in wallet asks for the PIN before money moves. A wallet app asks its owner itself. */
+  #approve(pin: string | null) {
+    if (this.wallet.state.kind === 'airclasp') this.checkPin(pin ?? '')
+  }
+
+  async getTestUsdc(amount: string) {
+    await this.chain.getTestUsdc(this.#signer(), amount)
+    await this.sync()
+  }
+
+  async sendOnline(to: string, amount: string, pin: string | null): Promise<string> {
+    this.#approve(pin)
+    const {tx} = await this.chain.sendOnline(this.#signer(), to, amount)
+    await this.sync().catch(() => {})
+    return tx
+  }
+
+  // The palm
+
   async enroll(palms: PalmCode[]) {
     const template = buildTemplate(palms, Date.now())
-    if (!await this.platform.unlock('Save your palm on this phone')) throw new Error('Your palm was not saved')
     await this.platform.secrets.set('palm', JSON.stringify(template))
     this.#template = template
   }
 
   async forgetPalm() {
-    if (!await this.platform.unlock('Remove this palm from Airclasp')) throw new Error('Palm removal cancelled')
-    await this.platform.secrets.removePalm()
+    await this.platform.secrets.remove('palm')
     this.#template = null
   }
 
+  // The offline reserve
+
   /** Lock money for offline use, or add to a reserve that is still open. `units` are atomic. */
-  async addFunds(units: string) {
+  async addFunds(units: string, pin: string | null) {
+    this.#approve(pin)
     const {reserve} = this.wallet.state
     if (reserve && !reserve.closed && Date.now() < reserve.expiresAt * 1000) {
-      await this.chain.topUp(this.#account(), reserve.id, units)
+      await this.chain.topUp(this.#signer(), reserve.id, units)
     } else if (reserve && !reserve.closed) {
       throw new Error('Take back your old reserve first')
     } else {
       // A device key belongs to one reserve for ever, so each reserve gets a new one.
       const secret = this.platform.random(32)
-      await this.platform.secrets.set('device', toHex(secret))
-      this.#deviceSecret = secret
+      this.#deviceKeys = {...this.#deviceKeys, [this.wallet.state.account!]: toHex(secret)}
+      await this.platform.secrets.set('device', JSON.stringify(this.#deviceKeys))
       this.wallet.setReserve(null)
       const expiresAt = Math.floor((Date.now() + RESERVE_DAYS * DAY_MS) / 1000)
-      await this.chain.openReserve(this.#account(), this.#deviceKey()!, units, expiresAt)
+      await this.chain.openReserve(this.#signer(), this.#deviceKey()!, units, expiresAt)
     }
     await this.sync()
   }
 
   async takeBack() {
-    await this.chain.refund(this.#account(), this.wallet.state.reserve!.id)
+    await this.chain.refund(this.#signer(), this.wallet.state.reserve!.id)
     await this.sync()
   }
 
   /** Runs once at a time. A second caller waits for the run already going. */
   sync(): Promise<void> {
     this.#syncing ??= (async () => {
+      const helper = keySigner(this.#phoneSecret!, this.#network.networkPassphrase)
       // A claim can arrive while we await the ledger. Pick up new work before resolving.
-      let changed: boolean
-      const ids = () => [...this.wallet.state.incoming.map(p => p.paymentId),
-        ...this.wallet.state.outgoing.filter(p => p.delivery === 'delivered').map(p => p.paymentId)]
+      let count: number
       do {
-        const before = new Set(ids())
-        await sync(this.chain, this.wallet, this.#account(), this.#deviceKey(), Date.now)
-        changed = ids().some(id => !before.has(id))
-      } while (changed && this.platform.online())
+        count = this.wallet.state.incoming.length
+        await sync(this.chain, this.wallet, helper, this.#deviceKey(), Date.now)
+      } while (this.wallet.state.incoming.length > count && this.platform.online())
     })().finally(() => { this.#syncing = null })
     return this.#syncing
   }
 
-  /** Cash in our own payment for the recipient. Anyone may do this, and it only ever pays them. */
-  async deliver(id: string) {
-    const payment = this.wallet.state.outgoing.find(entry => entry.paymentId === id)!
-    try {
-      const {tx} = await this.chain.redeem(this.#account(), payment.signed!)
-      this.wallet.markPaid(id, tx)
-    } catch (error) {
-      if (!(error instanceof ChainError) || error.code !== ContractError.AlreadyPaid) throw error
-      this.wallet.markPaid(id, null)
-    }
-  }
+  // Nearby payments
 
   receive(link: Link, amount: string): PayeeSession {
-    const {name, account} = this.wallet.state
+    const {name, account, receiveProof} = this.wallet.state
     return new PayeeSession(link, this.#environment(), {
-      name, account: account!, accountSecret: this.#account(), amount,
+      name, account: account!, receiveSecret: this.#phoneSecret!, receiveProof, amount,
     })
   }
 
   pay(link: Link): PayerSession { return new PayerSession(link, this.#environment()) }
 
-  select(session: PayerSession, amount: string) { session.select(amount, this.#deviceSecret!) }
+  select(session: PayerSession, amount: string) { session.select(amount, this.#deviceSecret()!) }
 
-  /** The phone's own lock guards every payment. The palm alone can never sign. */
-  async authorize(session: PayerSession, request: PaymentRequest): Promise<boolean> {
+  /** The PIN approves these exact terms. The palm alone can never sign. */
+  authorize(session: PayerSession, request: PaymentRequest, pin: string) {
     const terms = paymentId(request)
-    if (!await this.platform.unlock(`Pay ${request.name} ${request.amount} USDC`)) return false
-    session.approve(terms, {template: this.#template!, deviceSecret: this.#deviceSecret!.slice()})
-    return true
+    this.checkPin(pin)
+    session.approve(terms, {template: this.#template!, deviceSecret: this.#deviceSecret()!})
   }
 
   get card(): Omit<Peer, 'id'> {
     return {name: this.wallet.state.name, suffix: suffix(this.wallet.state.account!)}
   }
 
-  #account(): Uint8Array {
-    if (!this.#accountSecret) throw new Error('Set up your wallet first')
-    return this.#accountSecret
+  async #makePhoneKey(): Promise<Uint8Array> {
+    if (!this.#phoneSecret) {
+      const secret = this.platform.random(32)
+      await this.platform.secrets.set('account', toHex(secret))
+      this.#phoneSecret = secret
+    }
+    return this.#phoneSecret
+  }
+
+  #phoneKey() { return toHex(ed25519.getPublicKey(this.#phoneSecret!)) }
+
+  #walletApp(): WalletApp {
+    const {freighter} = this.platform
+    if ('unavailable' in freighter) throw new Error(freighter.unavailable)
+    return freighter
+  }
+
+  /** Whoever may move money out of the account: this phone, or the connected wallet. */
+  #signer(): Signer {
+    const {kind, account} = this.wallet.state
+    if (kind === 'airclasp') return keySigner(this.#phoneSecret!, this.#network.networkPassphrase)
+    const app = this.#walletApp()
+    return {address: account!, sign: transaction => app.sign(account!, transaction)}
+  }
+
+  #deviceSecret(): Uint8Array | null {
+    const hex = this.#deviceKeys[this.wallet.state.account ?? '']
+    return hex ? fromHex(hex) : null
   }
 
   #deviceKey(): string | null {
-    return this.#deviceSecret && toHex(ed25519.getPublicKey(this.#deviceSecret))
+    const secret = this.#deviceSecret()
+    return secret && toHex(ed25519.getPublicKey(secret))
   }
 
   #environment(): Environment {
     return {deployment: this.#network, wallet: this.wallet, now: Date.now, random: this.platform.random}
   }
+}
+
+/** A palm saved by an older version used another code, so it has to be read again. */
+function readTemplate(text: string): PalmTemplate | null {
+  const template = JSON.parse(text) as PalmTemplate
+  return template.version === PALM_VERSION ? template : null
 }

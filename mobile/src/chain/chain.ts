@@ -21,10 +21,27 @@ export class ChainError extends Error {
   }
 }
 
+/** Whoever holds an account's key: this phone, or a wallet app that asks its owner. */
+export interface Signer {
+  address: string
+  /** Takes and returns a transaction as XDR text. */
+  sign(transaction: string): Promise<string>
+}
+
+export function keySigner(secret: Uint8Array, networkPassphrase: string): Signer {
+  const keypair = Keypair.fromRawEd25519Seed(secret)
+  return {address: keypair.publicKey(), sign: async transaction => {
+    const tx = TransactionBuilder.fromXDR(transaction, networkPassphrase)
+    tx.sign(keypair)
+    return tx.toXDR()
+  }}
+}
+
 export type Receipt<T> = {value: T; tx: string}
 
 const PAGE = 50
-const TIMEOUT_SECS = 60
+/** Long enough for someone to read and approve in their wallet app. */
+const TIMEOUT_SECS = 300
 const code = (text: string) => {
   const found = /Error\(Contract, #(\d+)\)/.exec(text)
   return found ? Number(found[1]) : null
@@ -83,25 +100,36 @@ export class Chain {
   }
 
   txUrl(hash: string) { return `${this.network.explorerUrl}/tx/${hash}` }
+  accountUrl(account: string) { return `${this.network.explorerUrl}/account/${account}` }
 
-  /** Make a testnet account, let it hold the test USDC, and swap free test XLM for some. */
-  async createAccount(secret: Uint8Array, amount: string): Promise<Receipt<string>> {
-    const account = Keypair.fromRawEd25519Seed(secret).publicKey()
+  /** Free test XLM from Stellar's test faucet, for an account that does not exist yet. */
+  async ensureAccount(account: string) {
     const exists = await this.server.getAccount(account).then(() => true, () => false)
     if (!exists) await this.server.fundAddress(account)
-    return this.#submit(secret, [
-      Operation.changeTrust({asset: this.asset}),
-      Operation.pathPaymentStrictReceive({
-        sendAsset: Asset.native(), sendMax: '5000', destination: account,
-        destAsset: this.asset, destAmount: amount, path: [],
-      }),
-    ], () => account)
   }
 
-  /** Spendable test USDC in the account, in atomic units. */
-  async balance(account: string): Promise<string> {
-    const line = await this.server.getAssetBalance(account, this.asset)
-    return line.balanceEntry?.amount ?? '0'
+  /** Swap free test XLM for test USDC. The first time, this also lets the account hold USDC. */
+  getTestUsdc(signer: Signer, amount: string): Promise<Receipt<void>> {
+    return this.#submit(signer, [
+      Operation.changeTrust({asset: this.asset}),
+      Operation.pathPaymentStrictReceive({
+        sendAsset: Asset.native(), sendMax: '5000', destination: signer.address,
+        destAsset: this.asset, destAmount: amount, path: [],
+      }),
+    ], () => undefined)
+  }
+
+  /** Ordinary online payment from the account, outside any reserve. */
+  sendOnline(signer: Signer, to: string, amount: string): Promise<Receipt<void>> {
+    return this.#submit(signer, [Operation.payment({destination: to, asset: this.asset, amount})], () => undefined)
+  }
+
+  /** What the account holds, in atomic units. */
+  async balance(account: string): Promise<{usdc: string; xlm: string}> {
+    const [usdc, xlm] = await Promise.all([
+      this.server.getAssetBalance(account, this.asset), this.server.getAssetBalance(account, Asset.native()),
+    ])
+    return {usdc: usdc.balanceEntry?.amount ?? '0', xlm: xlm.balanceEntry?.amount ?? '0'}
   }
 
   async listReserves(): Promise<ReserveListing[]> {
@@ -113,25 +141,25 @@ export class Chain {
     }
   }
 
-  openReserve(secret: Uint8Array, deviceKey: string, amount: string, expiresAt: number): Promise<Receipt<bigint>> {
-    const owner = nativeToScVal(Keypair.fromRawEd25519Seed(secret).publicKey(), {type: 'address'})
-    return this.#invoke(secret, 'open', owner, bytes(deviceKey), i128(amount), u64(expiresAt))
+  openReserve(signer: Signer, deviceKey: string, amount: string, expiresAt: number): Promise<Receipt<bigint>> {
+    const owner = nativeToScVal(signer.address, {type: 'address'})
+    return this.#invoke(signer, 'open', owner, bytes(deviceKey), i128(amount), u64(expiresAt))
   }
 
-  topUp(secret: Uint8Array, id: string, amount: string): Promise<Receipt<bigint>> {
-    return this.#invoke(secret, 'top_up', u64(id), i128(amount))
+  topUp(signer: Signer, id: string, amount: string): Promise<Receipt<bigint>> {
+    return this.#invoke(signer, 'top_up', u64(id), i128(amount))
   }
 
-  refund(secret: Uint8Array, id: string): Promise<Receipt<bigint>> {
-    return this.#invoke(secret, 'refund', u64(id))
+  refund(signer: Signer, id: string): Promise<Receipt<bigint>> {
+    return this.#invoke(signer, 'refund', u64(id))
   }
 
-  redeem(secret: Uint8Array, signed: SignedClaim): Promise<Receipt<bigint>> {
-    return this.#invoke(secret, 'redeem', ...claimArgs(signed))
+  redeem(signer: Signer, signed: SignedClaim): Promise<Receipt<bigint>> {
+    return this.#invoke(signer, 'redeem', ...claimArgs(signed))
   }
 
-  reportOverdraft(secret: Uint8Array, signed: SignedClaim): Promise<Receipt<number>> {
-    return this.#invoke(secret, 'report_overdraft', ...claimArgs(signed))
+  reportOverdraft(signer: Signer, signed: SignedClaim): Promise<Receipt<number>> {
+    return this.#invoke(signer, 'report_overdraft', ...claimArgs(signed))
   }
 
   isPaid(reserveId: string, paymentId: string): Promise<boolean> {
@@ -148,24 +176,23 @@ export class Chain {
     return scValToNative(result.result!.retval) as T
   }
 
-  #invoke<T>(secret: Uint8Array, method: string, ...args: xdr.ScVal[]): Promise<Receipt<T>> {
-    return this.#submit(secret, [this.#contract.call(method, ...args)], value => scValToNative(value!) as T, true)
+  #invoke<T>(signer: Signer, method: string, ...args: xdr.ScVal[]): Promise<Receipt<T>> {
+    return this.#submit(signer, [this.#contract.call(method, ...args)], value => scValToNative(value!) as T, true)
   }
 
   /** One at a time, so two transactions never reuse a sequence number. */
   #submit<T>(
-    secret: Uint8Array, operations: xdr.Operation[], read: (value?: xdr.ScVal) => T, soroban = false,
+    signer: Signer, operations: xdr.Operation[], read: (value?: xdr.ScVal) => T, soroban = false,
   ): Promise<Receipt<T>> {
-    const next = this.#queue.catch(() => undefined).then(() => this.#send(secret, operations, read, soroban))
+    const next = this.#queue.catch(() => undefined).then(() => this.#send(signer, operations, read, soroban))
     this.#queue = next
     return next
   }
 
   async #send<T>(
-    secret: Uint8Array, operations: xdr.Operation[], read: (value?: xdr.ScVal) => T, soroban: boolean,
+    signer: Signer, operations: xdr.Operation[], read: (value?: xdr.ScVal) => T, soroban: boolean,
   ): Promise<Receipt<T>> {
-    const keypair = Keypair.fromRawEd25519Seed(secret)
-    const account = await this.server.getAccount(keypair.publicKey())
+    const account = await this.server.getAccount(signer.address)
     const builder = new TransactionBuilder(account, {
       fee: String(Number(BASE_FEE) * 10), networkPassphrase: this.network.networkPassphrase,
     })
@@ -176,8 +203,9 @@ export class Chain {
       if (rpc.Api.isSimulationError(simulated)) throw new ChainError(simulated.error, code(simulated.error))
       tx = rpc.assembleTransaction(tx, simulated).build()
     }
-    tx.sign(keypair)
-    const sent = await this.server.sendTransaction(tx)
+    const signed = TransactionBuilder.fromXDR(await signer.sign(tx.toXDR()), this.network.networkPassphrase)
+    if (toHex(signed.hash()) !== toHex(tx.hash())) throw new ChainError('Your wallet changed the transaction, so it was not sent')
+    const sent = await this.server.sendTransaction(signed)
     if (sent.status !== 'PENDING' && sent.status !== 'DUPLICATE') {
       throw new ChainError(`Stellar did not accept the transaction (${sent.status})`)
     }

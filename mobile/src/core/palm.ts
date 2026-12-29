@@ -1,32 +1,33 @@
-// Palm-crease matching. A classical method (competitive coding of line directions, after
-// Kong and Zhang, 2004), not a trained or certified biometric. The threshold below has
-// not been calibrated on real users. See docs/STATUS.md.
+// Palm-line matching. A classical method (directions of the dark lines, after Kong and Zhang's
+// competitive code, 2004), not a trained or certified biometric. The threshold was chosen on
+// public research photos of palms, not on a large trial of this app. See docs/STATUS.md.
 
 export type Point = {x: number; y: number}
 export type GrayImage = {data: Uint8ClampedArray | Uint8Array; width: number; height: number}
 export type Hand = 'left' | 'right'
 export type Pose = 'open' | 'fist' | 'other'
-/** One look at a palm, coded at a few slight turns and sizes so hands need not line up exactly. */
+/** One gesture: up to `MAX_LOOKS` codes of the same palm, each from its own camera frame. */
 export type PalmCode = {hand: Hand; cells: string[]}
-export type PalmTemplate = {hand: Hand; samples: string[]; createdAtMs: number}
+export type PalmTemplate = {version: number; hand: Hand; samples: string[]; createdAtMs: number}
 
 export const ROI_SIZE = 128
 const GRID = 32
+const CELLS = GRID * GRID
 const DIRECTIONS = 6
-const KERNEL = 17
-const MAX_SHIFT = 4
-const TURNS = [0, -8, 8]
-const SIZES = [1, 0.9, 1.12]
-/** Unrelated line patterns land near 0.5. Lower is more alike. */
-export const MATCH_THRESHOLD = 0.4
-export const MIN_SHARPNESS = 9
-export const MIN_PALM_PIXELS = 90
+const KERNEL = 23
+/** Unrelated palms land near 0.39 and the same palm near 0.2. Lower is more alike. */
+export const MATCH_THRESHOLD = 0.285
+export const MAX_LOOKS = 4
+/** Goes up when the code itself changes, so an older saved palm is read again. */
+export const PALM_VERSION = 2
+export const MIN_SHARPNESS = 2.5
+export const MIN_PALM_PIXELS = 70
 
 const WRIST = 0
 const FINGERS = [[5, 6, 8], [9, 10, 12], [13, 14, 16], [17, 18, 20]] as const
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 
-/** Uses finger length from the wrist, so it holds at any rotation. */
+/** Uses finger length from the wrist, so it holds at any rotation. One finger may disagree. */
 export function classifyPose(points: Point[]): Pose {
   if (points.length !== 21) return 'other'
   const wrist = points[WRIST]
@@ -34,11 +35,11 @@ export function classifyPose(points: Point[]): Pose {
   let curled = 0
   for (const [knuckle, middle, tip] of FINGERS) {
     const reach = distance(points[tip], wrist)
-    if (reach > distance(points[middle], wrist) * 1.12 && reach > distance(points[knuckle], wrist) * 1.35) extended++
-    else if (reach < distance(points[middle], wrist) * 1.02) curled++
+    if (reach > distance(points[middle], wrist) * 1.1 && reach > distance(points[knuckle], wrist) * 1.3) extended++
+    else if (reach < distance(points[middle], wrist) * 1.04) curled++
   }
-  if (extended === 4) return 'open'
-  return curled === 4 ? 'fist' : 'other'
+  if (extended >= 3 && !curled) return 'open'
+  return curled >= 3 && !extended ? 'fist' : 'other'
 }
 
 /** True when the inside of the hand faces the camera. `hand` is the person's own left or right. */
@@ -65,12 +66,19 @@ export function extractPalm(image: GrayImage, points: Point[]): Uint8Array {
     for (let column = 0; column < ROI_SIZE; column++) {
       const u = 0.02 + 0.96 * column / (ROI_SIZE - 1)
       const v = 0.12 + 0.96 * row / (ROI_SIZE - 1)
-      out[row * ROI_SIZE + column] =
-        sample(image, index.x + across.x * u + down.x * v, index.y + across.y * u + down.y * v)
+      // Four samples per pixel, because a near hand has more camera pixels than the square has.
+      let total = 0
+      for (const [du, dv] of QUARTERS) {
+        total += sample(image, index.x + across.x * (u + du) + down.x * (v + dv), index.y + across.y * (u + du) + down.y * (v + dv))
+      }
+      out[row * ROI_SIZE + column] = total / 4
     }
   }
   return out
 }
+
+const QUARTER = 0.24 / ROI_SIZE
+const QUARTERS = [[-QUARTER, -QUARTER], [QUARTER, -QUARTER], [-QUARTER, QUARTER], [QUARTER, QUARTER]] as const
 
 function sample(image: GrayImage, x: number, y: number): number {
   const left = Math.min(Math.max(Math.floor(x), 0), image.width - 2)
@@ -105,7 +113,7 @@ const kernels = Array.from({length: DIRECTIONS}, (_, direction) => {
     for (let x = -half; x <= half; x++) {
       const along = x * Math.cos(angle) + y * Math.sin(angle)
       const over = -x * Math.sin(angle) + y * Math.cos(angle)
-      const value = Math.exp(-(along * along / 50 + over * over / 12)) * Math.cos(over * 0.62)
+      const value = Math.exp(-(along * along / 72 + over * over / 20.5)) * Math.cos(over * 2 * Math.PI / 13)
       weights[(y + half) * KERNEL + x + half] = value
       mean += value / (KERNEL * KERNEL)
     }
@@ -113,87 +121,150 @@ const kernels = Array.from({length: DIRECTIONS}, (_, direction) => {
   return weights.map(weight => weight - mean)
 })
 
-/** For each cell, the direction of the strongest dark line. No picture can be rebuilt as a photo. */
+/** Evens out shadows and torch light: each pixel becomes its difference from the skin around it. */
+function evenOut(palm: Uint8Array): Float32Array {
+  const RADIUS = 14
+  const side = ROI_SIZE + 1
+  const sums = new Float64Array(side * side)
+  const squares = new Float64Array(side * side)
+  for (let y = 0; y < ROI_SIZE; y++) {
+    for (let x = 0; x < ROI_SIZE; x++) {
+      const [value, at] = [palm[y * ROI_SIZE + x], (y + 1) * side + x + 1]
+      sums[at] = value + sums[at - 1] + sums[at - side] - sums[at - side - 1]
+      squares[at] = value * value + squares[at - 1] + squares[at - side] - squares[at - side - 1]
+    }
+  }
+  const even = new Float32Array(ROI_SIZE * ROI_SIZE)
+  for (let y = 0; y < ROI_SIZE; y++) {
+    const [top, bottom] = [Math.max(0, y - RADIUS) * side, Math.min(ROI_SIZE, y + RADIUS + 1) * side]
+    for (let x = 0; x < ROI_SIZE; x++) {
+      const [left, right] = [Math.max(0, x - RADIUS), Math.min(ROI_SIZE, x + RADIUS + 1)]
+      const count = (bottom - top) / side * (right - left)
+      const over = (table: Float64Array) => (table[bottom + right] - table[bottom + left] - table[top + right] + table[top + left]) / count
+      const mean = over(sums)
+      even[y * ROI_SIZE + x] = (palm[y * ROI_SIZE + x] - mean) / (Math.sqrt(Math.max(0, over(squares) - mean * mean)) + 2)
+    }
+  }
+  return even
+}
+
+/**
+ * For each cell, the direction of the strongest dark line and whether that line is clear (6 is
+ * added) or faint. This is a map of line directions, not a picture.
+ */
 export function encodePalm(palm: Uint8Array): string {
+  const even = evenOut(palm)
   const half = (KERNEL - 1) / 2
   const step = ROI_SIZE / GRID
-  let cells = ''
+  const directions = new Uint8Array(CELLS)
+  const strengths = new Float32Array(CELLS)
   for (let row = 0; row < GRID; row++) {
     for (let column = 0; column < GRID; column++) {
       const centerY = Math.min(Math.max(row * step + step / 2, half), ROI_SIZE - 1 - half)
       const centerX = Math.min(Math.max(column * step + step / 2, half), ROI_SIZE - 1 - half)
-      let best = 0
+      const cell = row * GRID + column
       let darkest = Infinity
+      let mean = 0
       for (let direction = 0; direction < DIRECTIONS; direction++) {
         const weights = kernels[direction]
         let response = 0
         for (let y = 0; y < KERNEL; y++) {
           const line = (centerY - half + y) * ROI_SIZE + centerX - half
-          for (let x = 0; x < KERNEL; x++) response += palm[line + x] * weights[y * KERNEL + x]
+          for (let x = 0; x < KERNEL; x++) response += even[line + x] * weights[y * KERNEL + x]
         }
-        if (response < darkest) { darkest = response; best = direction }
+        mean += response / DIRECTIONS
+        if (response < darkest) { darkest = response; directions[cell] = direction }
       }
-      cells += best
+      strengths[cell] = mean - darkest
     }
   }
-  return cells
+  const middle = Float32Array.from(strengths).sort()[CELLS / 2]
+  return Array.from(directions, (direction, i) => (direction + (strengths[i] > middle ? DIRECTIONS : 0)).toString(12)).join('')
 }
 
-/** The first code is the plain view. The rest are the same view turned or resized a little. */
-export const describePalm = (image: GrayImage, points: Point[]): string[] =>
-  TURNS.flatMap(turn => SIZES.map(size => encodePalm(extractPalm(image, nudge(points, turn, size)))))
+export const describePalm = (image: GrayImage, points: Point[]): string => encodePalm(extractPalm(image, points))
 
-function nudge(points: Point[], degrees: number, size: number): Point[] {
-  const angle = degrees * Math.PI / 180
-  const [cos, sin] = [Math.cos(angle) * size, Math.sin(angle) * size]
-  const center = {x: (points[5].x + points[17].x) / 2, y: (points[5].y + points[17].y) / 2}
-  return points.map(({x, y}) => ({
-    x: center.x + (x - center.x) * cos - (y - center.y) * sin,
-    y: center.y + (x - center.x) * sin + (y - center.y) * cos,
-  }))
+// Two photos of one hand never line up, so the saved code is tried turned, resized, squeezed
+// (a tilted hand) and moved. Each entry says which saved cell lands on each cell, or -1.
+const WARPS = [-10, -5, 0, 5, 10].flatMap(turn => [0.88, 1, 1.13].flatMap(size => [0.8, 0.9, 1, 1.12].map(squeeze => {
+  const [cos, sin] = [Math.cos(turn * Math.PI / 180) * size, Math.sin(turn * Math.PI / 180) * size]
+  const middle = (GRID - 1) / 2
+  return Int16Array.from({length: CELLS}, (_, cell) => {
+    const [x, y] = [cell % GRID - middle, Math.floor(cell / GRID) - middle]
+    const column = Math.round((x * cos - y * sin) * squeeze + middle)
+    const row = Math.round(x * sin + y * cos + middle)
+    return column < 0 || row < 0 || column >= GRID || row >= GRID ? -1 : row * GRID + column
+  })
+})))
+/** Clear lines count four times as much as faint ones. */
+const FAINT = 0.25
+const WEIGHT = new Float32Array(144)
+const COST = new Float32Array(144)
+for (let a = 0; a < 12; a++) {
+  for (let b = 0; b < 12; b++) {
+    const gap = Math.abs(a % DIRECTIONS - b % DIRECTIONS)
+    const weight = (a < DIRECTIONS ? FAINT : 1) * (b < DIRECTIONS ? FAINT : 1)
+    WEIGHT[a * 12 + b] = weight
+    COST[a * 12 + b] = weight * Math.min(gap, DIRECTIONS - gap) / (DIRECTIONS / 2)
+  }
 }
 
-/** 0 is identical, about 0.5 is unrelated. Small shifts between captures are allowed. */
+/** Compares every `skip`th cell with the saved code warped and moved by (dx, dy). */
+function compare(saved: Uint8Array, seen: Uint8Array, warp: Int16Array, dx: number, dy: number, skip: number): number {
+  let cost = 0
+  let weight = 0
+  for (let y = Math.max(0, -dy); y < Math.min(GRID, GRID - dy); y += skip) {
+    for (let x = Math.max(0, -dx); x < Math.min(GRID, GRID - dx); x += skip) {
+      const from = warp[y * GRID + x]
+      if (from < 0) continue
+      const pair = saved[from] * 12 + seen[(y + dy) * GRID + x + dx]
+      cost += COST[pair]
+      weight += WEIGHT[pair]
+    }
+  }
+  return weight ? cost / weight : 1
+}
+
+const readCells = (cells: unknown): Uint8Array | null =>
+  typeof cells === 'string' && /^[0-9ab]{1024}$/.test(cells) ? Uint8Array.from(cells, cell => parseInt(cell, 12)) : null
+
+/** 0 is identical, about 0.39 is another palm. A rough pass finds the best placements to check in full. */
 export function palmDistance(a: string, b: string): number {
-  if (!validCells(a) || !validCells(b)) return 1
-  let best = 1
-  for (let dy = -MAX_SHIFT; dy <= MAX_SHIFT; dy++) {
-    for (let dx = -MAX_SHIFT; dx <= MAX_SHIFT; dx++) {
-      let total = 0
-      let count = 0
-      for (let y = Math.max(0, -dy); y < Math.min(GRID, GRID - dy); y++) {
-        for (let x = Math.max(0, -dx); x < Math.min(GRID, GRID - dx); x++) {
-          const gap = Math.abs(a.charCodeAt(y * GRID + x) - b.charCodeAt((y + dy) * GRID + x + dx))
-          total += Math.min(gap, DIRECTIONS - gap)
-          count++
-        }
+  const [saved, seen] = [readCells(a), readCells(b)]
+  if (!saved || !seen) return 1
+  const rough = WARPS.flatMap(warp => {
+    let best = {warp, dx: 0, dy: 0, distance: 1}
+    for (let dy = -4; dy <= 4; dy += 2) {
+      for (let dx = -4; dx <= 4; dx += 2) {
+        const distance = compare(saved, seen, warp, dx, dy, 2)
+        if (distance < best.distance) best = {warp, dx, dy, distance}
       }
-      best = Math.min(best, total / count / (DIRECTIONS / 2))
+    }
+    return best
+  }).sort((one, two) => one.distance - two.distance).slice(0, 5)
+  let best = 1
+  for (const {warp, dx, dy} of rough) {
+    for (let y = -1; y <= 1; y++) {
+      for (let x = -1; x <= 1; x++) best = Math.min(best, compare(saved, seen, warp, dx + x, dy + y, 1))
     }
   }
   return best
 }
 
-const validCells = (cells: unknown) => typeof cells === 'string' && /^[0-5]{1024}$/.test(cells)
-
 /** Enrollment keeps several looks at one hand and refuses a set that disagrees with itself. */
 export function buildTemplate(captures: PalmCode[], nowMs: number): PalmTemplate {
   if (captures.length < 3) throw new Error('Capture your palm three times')
-  if (captures.some(c => c.hand !== captures[0].hand)) throw new Error('Use the same hand each time')
   const samples = captures.map(capture => capture.cells[0])
-  captures.forEach((capture, i) => {
-    if (samples.some((sample, j) => j !== i && closest([sample], capture) > MATCH_THRESHOLD)) {
+  samples.forEach((sample, i) => {
+    if (!samples.some((other, j) => j !== i && palmDistance(other, sample) <= MATCH_THRESHOLD)) {
       throw new Error('Those scans did not agree. Hold your palm flat in better light')
     }
   })
-  return {hand: captures[0].hand, samples, createdAtMs: nowMs}
+  return {version: PALM_VERSION, hand: captures[0].hand, samples, createdAtMs: nowMs}
 }
 
-const closest = (samples: string[], capture: PalmCode): number =>
-  Math.min(...samples.flatMap(sample => capture.cells.map(cells => palmDistance(sample, cells))))
-
-export function matchesPalm(template: Pick<PalmTemplate, 'hand' | 'samples'>, capture: PalmCode): boolean {
-  const readable = Array.isArray(capture.cells) && capture.cells.length > 0 &&
-    capture.cells.length <= TURNS.length * SIZES.length
-  return readable && capture.hand === template.hand && closest(template.samples, capture) <= MATCH_THRESHOLD
+/** True when any look agrees with any saved sample. The lines decide, not the left or right label. */
+export function matchesPalm(template: Pick<PalmTemplate, 'samples'>, capture: PalmCode): boolean {
+  if (!Array.isArray(capture.cells) || capture.cells.length > MAX_LOOKS) return false
+  return capture.cells.some(look => template.samples.some(sample => palmDistance(sample, look) <= MATCH_THRESHOLD))
 }

@@ -1,5 +1,5 @@
 // Drives the Android test build on two emulators that share a virtual Bluetooth radio.
-// Everything is real except the hand, which is drawn: Bluetooth, secure storage, screen lock, Stellar testnet.
+// Everything is real except the hand, which is drawn: Bluetooth, secure storage, Stellar testnet.
 //   CHECK=camera uses one emulator and stops once the app's camera palm reader is looking for a hand.
 //   APK=app.apk PAYER=emulator-5554 PAYEE=emulator-5556 node e2e/android.ts
 import assert from 'node:assert/strict'
@@ -50,12 +50,6 @@ class Emulator {
       // A slow emulator sometimes says that another app is not responding.
       const nag = items.find(item => item.text === 'Wait')
       if (nag) await this.tap(nag)
-      if (items.some(item => item.label === 'Device locked')) {
-        await this.sh('input keyevent 224; wm dismiss-keyguard')
-        await wait(1000)
-        await this.sh(`input text ${PIN}; input keyevent 66`)
-        await wait(1000)
-      }
       const found = items.find(item => fits(item.label) || fits(item.text))
       if (found) return found
       await wait(300)
@@ -67,13 +61,6 @@ class Emulator {
   async press(...labels: (string | RegExp)[]) { for (const label of labels) await this.tap(await this.find(label)) }
 
   async type(amount: string) { await this.press(...[...amount].map(key => key === '.' ? 'Decimal point' : key)) }
-
-  async enterPin() {
-    // The lock screen for the PIN belongs to Android, not to Airclasp.
-    await this.find(/^(Enter your PIN|Use PIN|Re-enter your PIN|Enter PIN).*/, 20_000).catch(() => {})
-    await wait(700)
-    await this.sh(`input text ${PIN}; input keyevent 66`)
-  }
 
   async picture(name: string) {
     const file = `${String(++shot).padStart(2, '0')}-${name}.png`
@@ -92,11 +79,11 @@ class Emulator {
 
   async install() {
     // Fewer pixels, because these phones draw without a graphics card.
-    await this.sh('wm size 720x1560; wm density 280')
+    await this.sh('wm size 1080x2340; wm density 440')
     await this.sh('for s in window_animation_scale transition_animation_scale animator_duration_scale; do settings put global $s 0; done')
     await this.sh('input keyevent 224; wm dismiss-keyguard')
     await wait(1500)
-    await this.sh(`locksettings set-pin ${PIN} || true; svc power stayon true; settings put system screen_off_timeout 1800000`)
+    await this.sh(`svc power stayon true; settings put system screen_off_timeout 1800000`)
     await this.sh('cmd bluetooth_manager enable || svc bluetooth enable')
     await this.adb('install', '-r', '-g', APK!)
     await this.adb('logcat', '-c')
@@ -118,9 +105,15 @@ class Emulator {
     await this.find(this.name)
     await this.sh('input keyevent 4')
     await wait(1000)
-    await this.press('Create test wallet')
-    await this.find('Offline reserve', 180_000)
-    await this.picture(`${this.name}-home`)
+    await this.press('Continue')
+    await this.find('Choose a PIN')
+    await this.type(PIN)
+    await this.find('Type it once more')
+    await this.type(PIN)
+    await this.find('Connect a wallet')
+    await this.picture(`${this.name}-wallets`)
+    await this.press(/^Airclasp wallet/)
+    await this.find('Teach it your palm', 180_000)
   }
 }
 
@@ -141,47 +134,78 @@ const phones = CHECK === 'pay' ? [payer, payee] : [payer]
 const result: Record<string, unknown> = {ranAt: new Date().toISOString()}
 async function pay() {
   await payer.press('Use a drawn hand', 'Show the drawn hand')
-  await payer.enterPin()
-  await payer.find('Send nearby', 60_000)
-  await payer.press('Back')
+  await payer.find('Ready to pay offline', 60_000)
+  await payer.picture('home-online')
+  await payee.press('Not now')
+  await payee.find('Ready to pay offline')
+
+  await payer.press('Set money aside')
+  await payer.type('50')
+  await payer.press('Set aside')
+  await payer.find('Enter your PIN')
+  await payer.type(PIN)
+  await payer.find('Set aside. You can pay offline now', 120_000)
+  await payer.press('Done')
+
+  for (const tab of ['Activity', 'Wallet', 'Settings']) {
+    await payer.press(tab)
+    await wait(1500)
+    await payer.picture(tab.toLowerCase())
+  }
+  await payer.press('Home')
 
   await payee.press('Sync now')
-  await payee.find(/^Last sync: (?!Syncing)/, 60_000)
+  await payee.find('Up to date', 60_000)
+  await wait(3000)
   await Promise.all([payer.internet(false), payee.internet(false)])
-  await Promise.all([payer.find(/^Offline · last sync/, 60_000), payee.find(/^Offline · last sync/, 60_000)])
+  await Promise.all([payer.find('Paying still works', 60_000), payee.find('Paying still works', 60_000)])
   result.bothOffline = true
-  await payer.picture('offline')
+  await payer.picture('home-offline')
 
+  // Bluetooth starts off, so the app has to ask Android to turn it on.
+  await payee.sh('cmd bluetooth_manager disable || svc bluetooth disable')
+  await wait(4000)
   await payee.press('Receive')
   await payee.type('15')
-  await payee.press('Request')
-  await payee.find(/^Requesting 15/)
-  const payeeSuffix = (await payee.find(/^You show up as Ada/)).text.match(/•••• (\w{4})/)![1]
-  await payee.picture('requesting')
+  await payee.press('Ask for it')
+  await payee.find(/turn on Bluetooth/, 30_000)
+  await payee.picture('bluetooth-question')
+  await payee.press(/^allow$/i)
+  await payee.find('Waiting for them to pay', 60_000)
+  result.bluetoothTurnedOnByApp = true
+  await payee.picture('waiting')
+  const payeeSuffix = (await payee.find(/^[A-Z2-7]{4}$/)).text
   await payer.press('Send')
   await payer.type('15')
-  await payer.press('Find recipient', /^Ada, /)
-  await payer.find('Review payment')
+  await payer.press('Find them')
+  await payer.press(/^Ada, /)
+  await payer.find('Check the payment')
   result.connectedOverBluetooth = true
-  await payer.picture('review')
-  await payer.press('Authorize')
-  await payer.enterPin()
-  await payer.press('Use a drawn hand', 'Show it, then close it')
-  await payer.find(/^Ready to send to Ada/)
-  await payer.picture('ready-to-send')
+  await payer.picture('check')
+  await payer.press('Continue')
+  await payer.find('Enter your PIN')
+  await payer.picture('pin')
+  await payer.type(PIN)
+  await payer.press('Use a drawn hand')
+  await payer.find('Show it, then close it')
+  await payer.picture('sender-hand')
+  await payer.press('Show it, then close it')
+  await payer.find('It’s in your hand')
+  await payer.picture('in-your-hand')
   await payee.press('Use a drawn hand', 'Show the fist, then open it')
   await payer.find('Sent to Ada', 40_000)
-  await payee.find('Received offline', 40_000)
+  await payee.find('Payment received', 40_000)
   await payer.picture('sent')
   await payee.picture('received')
   result.paidOffline = true
 
-  await payee.press('Done')
+  // Nobody touches the phone here: it settles by itself once the internet is back.
   await payee.internet(true)
-  await payee.find(/^Cjay, Settled/, 120_000)
-  await payee.press(/^Cjay, Settled/)
-  await payee.find('View transaction')
+  await payee.find('Payment settled', 120_000)
   await payee.picture('settled')
+  await payee.press('See receipt')
+  await payee.find('View on Stellar')
+  await payee.picture('receipt')
   result.settled = true
   result.tx = await paidTransaction(payeeSuffix, 150_000_000n)
   console.log('Two Android phones paid over Bluetooth, offline, and it settled on Stellar.')
@@ -191,14 +215,7 @@ try {
   await payer.setUp()
   if (CHECK === 'pay') await payee.setUp()
 
-  await payer.press('Reserve', 'Add funds')
-  await payer.type('50')
-  await payer.press('Set aside')
-  await payer.find('Ready without internet', 120_000)
-  await payer.picture('reserve')
-  await payer.press('Back')
-
-  await payer.press('Send', 'Read my palm')
+  await payer.press('Read my palm')
   if (CHECK === 'camera') {
     // The reader is real here. It has to open the camera, load its hand model and see no hand.
     await payer.find(/^Show your open palm/, 90_000)

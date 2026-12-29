@@ -8,6 +8,7 @@ import {ed25519} from '@noble/curves/ed25519.js'
 import {Keypair} from '@stellar/stellar-sdk'
 import {chromium, type Locator, type Page} from 'playwright-core'
 import {toHex} from '../src/core/bytes.ts'
+import {sealPin} from '../src/core/pin.ts'
 
 const offline = process.argv.includes('--offline')
 const shots = process.env.SHOTS ?? 'e2e/shots'
@@ -31,33 +32,37 @@ const snap = (name: string) => page.screenshot({path: `${shots}/${String(++shot)
 const internet = (owner: string) => page.getByRole('switch', {name: `${owner} internet`}).click()
 const type = async (where: Locator, amount: string) => { for (const key of amount) await press(where, key === '.' ? 'Decimal point' : key) }
 
-/** Ada asks, Cjay finds Ada, reviews and authorizes. Stops at Cjay's camera step. */
+const PIN = '1234'
+
+/** Ada asks, Cjay finds Ada, checks it and types the PIN. Stops at Cjay's camera step. */
 async function meet(amount: string) {
   await press(payee, 'Receive')
   await type(payee, amount)
-  await press(payee, 'Request')
-  await see(payee, `Requesting ${amount}.00 USDC`)
+  await press(payee, 'Ask for it')
+  await see(payee, 'Waiting for them to pay')
   await press(payer, 'Send')
   await type(payer, amount)
-  await press(payer, 'Find recipient')
+  await press(payer, 'Find them')
   await snap('nearby')
   await payer.getByRole('button', {name: /^Ada, /}).click()
-  await see(payer, 'Review payment')
+  await see(payer, 'Check the payment')
   await snap('review')
-  await press(payer, 'Authorize')
-  await press(payer, 'Unlock')
-  await see(payer, 'Open your palm')
+  await press(payer, 'Continue')
+  await see(payer, 'Enter your PIN')
+  await snap('pin')
+  await type(payer, PIN)
+  await see(payer, 'Show your open palm')
 }
 async function pay(amount: string) {
   await meet(amount)
   await press(payer, 'Show it, then close it')
-  await see(payer, 'Ready to send to Ada')
-  await snap('ready-to-send')
+  await see(payer, 'It’s in your hand')
+  await snap('in-your-hand')
   await press(payee, 'Show the fist, then open it')
   await page.waitForTimeout(850)
   await snap('open-hand')
   await see(payer, 'Sent to Ada')
-  await see(payee, 'Received offline')
+  await see(payee, 'Payment received')
   await page.waitForTimeout(400)
   await snap('received')
 }
@@ -71,11 +76,12 @@ async function seed() {
     expiresAt: Math.floor(now / 1000) + 6 * 86400, claimDeadline: Math.floor(now / 1000) + 9 * 86400, closed: false, overdrafts: 0,
   }
   const wallet = (name: string, secret: Uint8Array) => JSON.stringify({
-    version: 1, name, account: account(secret), walletBalance: '1000000000', listings: [reserve], syncedAtMs: now,
+    version: 1, name, kind: 'airclasp', receiveProof: '', xlmBalance: '10000000000', account: account(secret), walletBalance: '1000000000', listings: [reserve], syncedAtMs: now,
     reserve: name === 'Cjay' ? reserve : null, outgoing: [], incoming: [],
   })
+  const pin = sealPin(PIN, new Uint8Array(16).fill(4))
   await page.evaluate(entries => entries.forEach(([key, value]) => localStorage.setItem(`airclasp:${key}`, value)), [
-    ['payer:wallet', wallet('Cjay', cjay)], ['payer:secret:account', toHex(cjay)], ['payer:secret:device', toHex(device)],
+    ['payer:wallet', wallet('Cjay', cjay)], ['payer:secret:account', toHex(cjay)], ['payer:secret:device', toHex(device)], ['payer:secret:pin', pin], ['payee:secret:pin', pin],
     ['payee:wallet', wallet('Ada', ada)], ['payee:secret:account', toHex(ada)],
   ])
   await page.reload()
@@ -84,19 +90,31 @@ async function seed() {
 try {
   await page.waitForTimeout(500)
   await page.goto(`http://localhost:${port}`)
-  await see(payer, 'Money in your hands.')
+  await see(payer, 'Pay with your hand.')
   await snap('welcome')
+  // First run: a name, a PIN typed twice, then the wallet choice.
+  await press(payer, 'Get started')
+  await payer.getByLabel('Your name').fill('Cjay')
+  await press(payer, 'Continue')
+  await type(payer, PIN)
+  await see(payer, 'Type it once more')
+  await type(payer, '9999')
+  await see(payer, 'That is not the same PIN')
+  await type(payer, PIN)
+  await see(payer, 'Connect a wallet')
+  await snap('connect-a-wallet')
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
   if (offline) {
     await page.route(/stellar\.org/, route => route.abort())
     await seed()
-    await see(payer, 'Offline reserve')
+    await see(payer, 'Ready to pay offline')
     await press(payer, 'Send')
     await see(payer, 'Teach it your palm')
     await snap('teach')
     await press(payer, 'Read my palm')
     await press(payer, 'Show the drawn hand')
-    await press(payer, 'Unlock')
-    await see(payer, 'Send nearby')
+    await see(payer, 'USDC ready to pay offline')
     await payer.getByRole('button', {name: 'Back'}).click()
   } else {
     await press(page, 'Set up both phones')
@@ -107,7 +125,7 @@ try {
   }
   await internet('Cjay’s phone')
   await internet('Ada’s phone')
-  await see(payer, 'Offline · last sync')
+  await see(payer, 'Paying still works')
   const calls: string[] = []
   page.on('request', request => { if (!request.url().startsWith(`http://localhost:${port}`) && request.url().startsWith('http')) calls.push(request.url()) })
   await page.waitForTimeout(offline ? 0 : 3000)
@@ -119,12 +137,20 @@ try {
   await press(payer, 'Done')
   await see(payer, '85.00')
 
+  // The other pages open and say something.
+  for (const [tab, text] of [['Activity', 'Sent'], ['Wallet', 'All your money'], ['Settings', 'Change PIN']]) {
+    await payer.getByRole('tab', {name: tab, exact: true}).click()
+    await see(payer, text)
+    await snap(tab.toLowerCase())
+  }
+  await payer.getByRole('tab', {name: 'Home', exact: true}).click()
+
   // A stranger's hand never sends anything.
   await press(payee, 'Done')
   await page.getByRole('radio', {name: 'A stranger’s hand'}).click()
   await meet('10')
   await press(payer, 'Show it, then close it')
-  await see(payer, 'Palm didn’t match')
+  await see(payer, 'That palm didn’t match')
   await snap('stranger')
   await press(payer, 'Cancel')
   await see(payee, 'The payer cancelled')
@@ -136,10 +162,10 @@ try {
   // The owner's grab cannot be completed by a stranger at the recipient.
   await meet('5')
   await press(payer, 'Show it, then close it')
-  await see(payer, 'Ready to send to Ada')
+  await see(payer, 'It’s in your hand')
   await page.getByRole('radio', {name: 'A stranger’s hand'}).click()
   await press(payee, 'Show the fist, then open it')
-  await see(payee, 'That hand didn’t match')
+  await see(payee, 'That hand didn’t match. Try once more')
   await see(payer, 'Nothing was sent')
   await snap('release-refused')
   await press(payer, 'Cancel')
@@ -149,12 +175,12 @@ try {
   await payer.getByRole('button', {name: 'Back'}).click()
   await page.getByRole('radio', {name: 'Drawn hand'}).click()
   await see(payer, '85.00')
-  await see(payee, '15.00 USDC')
+  await see(payee, '15.00 USDC on its way')
 
   // More than the reserve holds cannot even look for a recipient.
   await press(payer, 'Send')
   await type(payer, '86')
-  assert.ok(await payer.getByRole('button', {name: 'Find recipient'}).isDisabled())
+  assert.ok(await payer.getByRole('button', {name: 'Find them'}).isDisabled())
   await payer.getByRole('button', {name: 'Back'}).click()
   await see(payer, '85.00')
 
@@ -162,7 +188,7 @@ try {
     await internet('Ada’s phone')
     await see(payee, 'Settled on Stellar', 90_000)
     await payee.getByRole('button', {name: /^Cjay, Settled/}).click()
-    await see(payee, 'View transaction')
+    await see(payee, 'View on Stellar')
     await snap('settled')
     await internet('Cjay’s phone')
     await see(payer, 'Settled on Stellar', 90_000)

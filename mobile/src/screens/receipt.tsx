@@ -1,49 +1,75 @@
+import {View} from 'react-native'
 import {suffix} from '../app/phone.ts'
 import {formatUnits} from '../core/wallet.ts'
+import {Creases} from '../ui/motion.tsx'
 import {Art, Button, Card, Fact, Header, Notice, Screen, Text} from '../ui/parts.tsx'
-import {useApp, useOnline, useTask, useWallet} from './context.ts'
+import {color} from '../ui/theme.ts'
+import {useApp, useOnline, useSync, useWallet} from './context.ts'
 import {clock, incomingStatus, outgoingStatus, reference} from './words.ts'
 
 export function Receipt({direction, id}: {direction: 'in' | 'out'; id: string}) {
-  const {phone, go, openLink} = useApp()
+  const {phone, back, openLink} = useApp()
   const wallet = useWallet()
   const online = useOnline()
-  const task = useTask()
-  const back = () => go({name: 'home'})
+  const sync = useSync()
   const incoming = wallet.incoming.find(payment => payment.paymentId === id)
   const outgoing = wallet.outgoing.find(payment => payment.paymentId === id)
   const payment = direction === 'in' ? incoming : outgoing
   if (!payment) return <Screen header={<Header title="Receipt" onBack={back}/>}><Text>This payment is not on this phone.</Text></Screen>
 
+  const {name} = payment
   const settled = direction === 'in' ? incoming!.status === 'settled' : outgoing!.settled
   const failed = direction === 'in' && (incoming!.status === 'overdrawn' || incoming!.status === 'expired')
   const status = direction === 'in' ? incomingStatus[incoming!.status] : outgoingStatus(outgoing!)
   const tx = direction === 'in' ? incoming!.tx : outgoing!.settledTx
   const unsure = direction === 'out' && !settled && outgoing!.delivery !== 'delivered'
-  const settle = () => void task.run(() => direction === 'in' ? phone.sync() : phone.deliver(id))
   return (
-    <Screen center header={<Header title={settled ? 'Receipt' : 'Offline receipt'} onBack={back}/>}
+    <Screen header={<Header title="Receipt" onBack={back}/>}
       footer={tx
-        ? <Button label="View transaction" onPress={() => openLink(phone.chain.txUrl(tx))}/>
-        : settled || failed ? <Button label="Done" onPress={back}/>
-        : <Button label={online ? 'Settle now' : 'Settles when online'} disabled={!online} busy={task.busy} onPress={settle}/>}>
-      <Art width={190} name={settled ? 'illustrations/settled' : failed ? 'illustrations/failed' : 'illustrations/pending'}/>
-      <Text kind="title" style={{fontSize: 32, marginTop: 8}}>{formatUnits(payment.amount)} USDC</Text>
-      <Text tone="copper" announce style={{marginBottom: 20, marginTop: 4}}>{status}</Text>
+        ? <Button label="View on Stellar" icon="ui/open" onPress={() => openLink(phone.chain.txUrl(tx))}/>
+        : !settled && !failed && <Button label={online ? 'Sync now' : 'Waiting for internet'} icon="ui/sync" disabled={!online} busy={sync.busy} onPress={sync.now}/>}>
+      <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 16, marginBottom: 20}}>
+        <View style={{flex: 1}}>
+          <Text tone="muted">{direction === 'in' ? `From ${name}` : `To ${name}`}</Text>
+          <Text kind="balance" numberOfLines={1} tone={direction === 'in' && !failed ? 'good' : 'cream'}>
+            {formatUnits(payment.amount)}<Text kind="heading"> USDC</Text>
+          </Text>
+        </View>
+        <Creases size={76} mood={settled ? 'clasp' : failed || unsure ? 'apart' : online ? 'loop' : 'rest'} tint={failed ? color.muted : color.copper}/>
+      </View>
+      <Card style={{paddingBottom: 4}}>
+        <Stage done title={direction === 'in' ? `${name} approved it` : 'You approved it'} detail="With a PIN and a matching palm"/>
+        <Stage done={!unsure} title={unsure ? `${name}’s phone never confirmed it` : 'Handed over without internet'} detail={clock(payment.createdAtMs)}/>
+        <Stage last done={settled} title={status} detail={settled ? direction === 'in' ? 'The money is in your wallet' : `The money is in ${name}’s wallet`
+          : failed ? 'No money moved' : direction === 'in' ? 'Your phone settles it when it has internet' : `${name}’s phone settles it when it has internet`}/>
+      </Card>
+      <View style={{height: 12}}/>
       <Card>
-        <Fact name={direction === 'in' ? 'From' : 'To'} value={direction === 'in'
-          ? `${payment.name} · ${suffix(incoming!.from)}` : `${payment.name} · ${suffix(outgoing!.to)}`}/>
-        <Fact name="Time" value={clock(payment.createdAtMs)}/>
+        <Fact name="Account" value={`Ends in ${suffix(direction === 'in' ? incoming!.from : outgoing!.to)}`}/>
         <Fact name="Reference" value={reference(payment.paymentId)}/>
         {direction === 'in' && incoming!.simulatedHand && <Fact name="Hand" value="Simulated"/>}
+        <Fact name="Network" value="Stellar test network"/>
       </Card>
-      {task.error && <Notice>{task.error}</Notice>}
+      {sync.error && online && !settled && <Notice>{sync.error}</Notice>}
       {direction === 'in' && incoming!.note && !settled && <Notice>{incoming!.note}</Notice>}
-      {unsure && <Notice>{payment.name}’s phone never confirmed this. Do not pay twice. Sync to check, or submit the original claim using Settle now.</Notice>}
-      {!settled && !failed && !unsure && <>
-        <Text kind="metadata" center style={{marginTop: 20}}>{direction === 'in' ? 'Funds may fail to settle.' : 'Your reserve already shows this as spent.'}</Text>
-        {direction === 'in' && <Text kind="metadata" tone="muted" center>You can spend them once confirmed.</Text>}
-      </>}
+      {unsure && <Notice>It may still have arrived, so don’t pay twice. Sync later to find out.</Notice>}
     </Screen>
+  )
+}
+
+function Stage({title, detail, done, last}: {title: string; detail: string; done?: boolean; last?: boolean}) {
+  return (
+    <View style={{flexDirection: 'row', gap: 14}}>
+      <View style={{alignItems: 'center'}}>
+        <View style={{width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? color.copper : 'transparent', borderWidth: done ? 0 : 2, borderColor: color.muted}}>
+          {done && <Art name="ui/check" width={18} tint={color.obsidian}/>}
+        </View>
+        {!last && <View style={{width: 2, flex: 1, minHeight: 18, backgroundColor: done ? color.copper : color.raised}}/>}
+      </View>
+      <View style={{flex: 1, paddingBottom: 18}}>
+        <Text weight="semibold" announce={last}>{title}</Text>
+        <Text kind="metadata" tone="muted">{detail}</Text>
+      </View>
+    </View>
   )
 }

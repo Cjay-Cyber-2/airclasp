@@ -18,21 +18,34 @@ export const day = (seconds: number) =>
 
 export const reference = (id: string) => `AC-${id.slice(0, 4).toUpperCase()}`
 
+export const short = (account: string) => `${account.slice(0, 4)}…${account.slice(-4)}`
+
+/** "Today", "Yesterday" or a date, for grouping the activity list. */
+export const dayName = (atMs: number, nowMs: number): string => {
+  const start = (ms: number) => new Date(ms).setHours(0, 0, 0, 0)
+  const days = Math.round((start(nowMs) - start(atMs)) / 86_400_000)
+  return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : new Date(atMs).toLocaleDateString(undefined, {day: 'numeric', month: 'long'})
+}
+export const time = (atMs: number) => new Date(atMs).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'})
+
 export const incomingStatus: Record<Incoming['status'], string> = {
-  pending: 'Pending settlement', settled: 'Settled on Stellar', overdrawn: 'Not paid', expired: 'Expired',
+  pending: 'Waiting for internet', settled: 'Settled on Stellar', overdrawn: 'Not paid', expired: 'Expired',
 }
 
+/** The person who was paid settles it. Until then the payer's phone can only say it was handed over. */
 export const outgoingStatus = (payment: Outgoing): string =>
-  payment.settled ? 'Settled on Stellar' : payment.delivery === 'delivered' ? 'Pending settlement' : 'Check payment'
+  payment.settled ? 'Settled on Stellar' : payment.delivery === 'delivered' ? 'Handed over' : 'Not confirmed'
+
+export const walletName = {airclasp: 'Airclasp wallet', freighter: 'Freighter'} as const
 
 export const hints: Record<Hint, string> = {
-  'one-hand': 'Show only one hand',
   'show-palm': 'Show your open palm',
   hold: 'Hold still',
   closer: 'Bring your hand closer',
-  inside: 'Keep your whole hand in view',
+  inside: 'Fit your whole hand in the picture',
   'turn-over': 'Turn your palm to the camera',
-  light: 'Find more even light',
+  dark: 'Too dark. Find a little more light',
+  bright: 'Too bright. Tilt away from the light',
   blurry: 'Hold still, the picture is blurry',
   'move-a-little': 'Good. Now move your hand a little',
   'close-hand': 'Now close your hand',
@@ -41,5 +54,5 @@ export const hints: Record<Hint, string> = {
 }
 
 export const scanTitles: Record<ScanMode, string> = {
-  enroll: 'Open your palm', grab: 'Open your palm', release: 'Open your fist here',
+  enroll: 'Learning your palm', grab: 'Pick up the money', release: 'Drop the money here',
 }

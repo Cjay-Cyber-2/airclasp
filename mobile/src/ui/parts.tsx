@@ -1,34 +1,19 @@
-import {createContext, useContext, useEffect, useRef, useState, type ReactNode} from 'react'
+import {useState, type ReactNode} from 'react'
 import {
-  AccessibilityInfo, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text as NativeText, View,
+  Image, Platform, Pressable, ScrollView, StyleSheet, Text as NativeText, TextInput, View,
   type StyleProp, type TextStyle, type ViewStyle,
 } from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
-import Svg, {Path, SvgXml} from 'react-native-svg'
+import {SvgXml} from 'react-native-svg'
 import {art} from './art.ts'
-import {color, font, minTarget, motionMs, radius, size} from './theme.ts'
+import {Arrive, Creases, Spinner, type Mood} from './motion.tsx'
+import {color, font, minTarget, radius, size} from './theme.ts'
 
 export type ArtName = keyof typeof art
-const native = Platform.OS !== 'web'
-
-const Still = createContext(false)
-export const useStill = () => useContext(Still)
-
-/** Follows the phone's "reduce motion" setting for everything inside it. */
-export function MotionSetting({children}: {children: ReactNode}) {
-  const [still, setStill] = useState(false)
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setStill)
-    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill)
-    return () => listener.remove()
-  }, [])
-  return <Still.Provider value={still}>{children}</Still.Provider>
-}
-
-type Tone = 'cream' | 'copper' | 'muted' | 'obsidian'
+export type Tone = 'cream' | 'copper' | 'muted' | 'obsidian' | 'good'
 type TextProps = {
   children: ReactNode
-  kind?: 'balance' | 'title' | 'action' | 'body' | 'metadata'
+  kind?: 'balance' | 'hero' | 'title' | 'heading' | 'action' | 'body' | 'metadata'
   tone?: Tone
   weight?: keyof typeof font
   center?: boolean
@@ -36,16 +21,19 @@ type TextProps = {
   style?: StyleProp<TextStyle>
   numberOfLines?: number
 }
+const LINE = {balance: 1.1, hero: 1.04, title: 1.15, heading: 1.25, action: 1.35, body: 1.45, metadata: 1.45}
+const SPACING = {balance: -2, hero: -1.4, title: -0.7, heading: -0.3, action: 0, body: 0, metadata: 0}
 
-export function Text({children, kind = 'body', tone = 'cream', weight = 'medium', center, announce, style, numberOfLines}: TextProps) {
+export function Text({children, kind = 'body', tone = 'cream', weight, center, announce, style, numberOfLines}: TextProps) {
+  const big = kind === 'balance' || kind === 'hero' || kind === 'title' || kind === 'heading'
   return (
     <NativeText
-      adjustsFontSizeToFit={kind === 'balance'} numberOfLines={numberOfLines} maxFontSizeMultiplier={kind === 'balance' ? 1.2 : 1.6}
-      accessibilityRole={kind === 'title' ? 'header' : undefined}
+      adjustsFontSizeToFit={kind === 'balance'} numberOfLines={numberOfLines} maxFontSizeMultiplier={big ? 1.2 : 1.6}
+      accessibilityRole={kind === 'title' || kind === 'hero' ? 'header' : undefined}
       accessibilityLiveRegion={announce ? 'polite' : undefined}
       style={[{
-        color: color[tone], fontFamily: font[weight], fontSize: size[kind],
-        lineHeight: Math.round(size[kind] * (kind === 'balance' ? 1.15 : 1.4)),
+        color: color[tone], fontFamily: font[weight ?? (big ? 'display' : 'medium')], fontSize: size[kind],
+        lineHeight: Math.round(size[kind] * LINE[kind]), letterSpacing: SPACING[kind],
         textAlign: center ? 'center' : undefined, fontVariant: ['tabular-nums'],
       }, style]}>
       {children}
@@ -66,59 +54,61 @@ export function Art({name, width, height = width, tint, label}: {
   )
 }
 
-export function Button({label, onPress, kind = 'primary', icon, busy, disabled, style}: {
-  label: string; onPress: () => void; kind?: 'primary' | 'quiet' | 'plain'; icon?: ArtName
-  busy?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle>
+const BUTTONS = {
+  primary: {back: color.copper, tone: 'obsidian'}, light: {back: color.cream, tone: 'obsidian'},
+  dark: {back: color.obsidian, tone: 'cream'}, quiet: {back: color.raised, tone: 'cream'},
+  plain: {back: 'transparent', tone: 'cream'}, ink: {back: 'transparent', tone: 'obsidian'},
+} as const
+
+export function Button({label, onPress, kind = 'primary', icon, busy, disabled, small, style}: {
+  label: string; onPress: () => void; kind?: keyof typeof BUTTONS; icon?: ArtName
+  busy?: boolean; disabled?: boolean; small?: boolean; style?: StyleProp<ViewStyle>
 }) {
-  const tone: Tone = kind === 'primary' ? 'obsidian' : kind === 'plain' ? 'muted' : 'cream'
+  const {back, tone} = BUTTONS[kind]
   const off = disabled || busy
   return (
     <Pressable
       accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled: !!off, busy: !!busy}}
-      disabled={off} onPress={onPress}
-      style={({pressed}) => [styles.button, {
-        backgroundColor: kind === 'primary' ? color.copper : kind === 'quiet' ? color.surface : 'transparent',
-        opacity: disabled ? 0.4 : pressed ? 0.8 : 1,
+      disabled={off} onPress={onPress} hitSlop={small ? 4 : 0}
+      style={({pressed}) => [styles.button, small && styles.small, {
+        backgroundColor: back, opacity: disabled ? 0.35 : pressed ? 0.85 : 1, transform: [{scale: pressed ? 0.975 : 1}],
       }, style]}>
-      {busy ? <Spinner size={22} tint={color[tone]}/> : icon && <Art name={icon} width={22} tint={color[tone]}/>}
-      <Text kind="action" tone={tone} weight="semibold">{label}</Text>
+      {busy ? <Creases size={small ? 16 : 22} tint={color[tone]}/> : icon && <Art name={icon} width={small ? 18 : 22} tint={color[tone]}/>}
+      <Text kind={small ? 'metadata' : 'action'} tone={tone} weight="semibold" numberOfLines={1}>{label}</Text>
     </Pressable>
   )
 }
 
-export function IconButton({name, label, onPress}: {name: ArtName; label: string; onPress: () => void}) {
+export function IconButton({name, label, onPress, tint = color.cream, back = color.surface}: {
+  name: ArtName; label: string; onPress: () => void; tint?: string; back?: string
+}) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4}
-      style={({pressed}) => [styles.iconButton, {opacity: pressed ? 0.6 : 1}]}>
-      <Art name={name} width={24} tint={color.cream}/>
+      style={({pressed}) => [styles.iconButton, {backgroundColor: back, opacity: pressed ? 0.6 : 1}]}>
+      <Art name={name} width={22} tint={tint}/>
     </Pressable>
   )
 }
 
-/** Either the brand bar with the network label, or a back arrow with a title. */
+/** Tab pages show a large title. Pages opened from them show a way back as well. */
 export function Header({title, onBack, right}: {title?: string; onBack?: () => void; right?: ReactNode}) {
   return (
     <View style={styles.header}>
-      {title
-        ? <>
-            <View style={styles.side}>{onBack && <IconButton name="ui/back" label="Back" onPress={onBack}/>}</View>
-            <Text kind="action" weight="semibold" center style={{flex: 1}}>{title}</Text>
-            <View style={styles.side}/>
-          </>
-        : <>
-            <Art name="brand/airclasp-on-dark" width={122} height={24} label="Airclasp"/>
-            {right ?? <Text kind="metadata" tone="muted" style={{fontSize: 12, letterSpacing: 0.4}}>TESTNET</Text>}
-          </>}
+      {onBack && <IconButton name="ui/back" label="Back" onPress={onBack}/>}
+      {title && <Text kind={onBack ? 'heading' : 'title'} style={{flex: 1}} numberOfLines={1}>{title}</Text>}
+      {!title && <View style={{flex: 1}}/>}
+      {right}
     </View>
   )
 }
 
-export function Screen({header, children, footer, center}: {
-  header: ReactNode; children: ReactNode; footer?: ReactNode; center?: boolean
+/** `tab` pages sit above the tab bar, which already keeps clear of the bottom edge. */
+export function Screen({header, children, footer, center, tab, back = color.obsidian}: {
+  header?: ReactNode; children: ReactNode; footer?: ReactNode; center?: boolean; tab?: boolean; back?: string
 }) {
   const inset = useSafeAreaInsets()
   return (
-    <View style={[styles.screen, {paddingTop: inset.top + 8, paddingBottom: inset.bottom + 24}]}>
+    <View style={{flex: 1, backgroundColor: back, paddingTop: inset.top + 10, paddingBottom: tab ? 0 : inset.bottom + 20}}>
       {header}
       <ScrollView style={{flex: 1}} contentContainerStyle={[styles.content, center && {alignItems: 'center'}]}
         keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -129,16 +119,27 @@ export function Screen({header, children, footer, center}: {
   )
 }
 
-/** Title, one line under it, a picture, and whatever comes below. Used by every step screen. */
-export function Moment({title, detail, picture, children, footer, header}: {
-  title: string; detail?: string; picture: ReactNode; children?: ReactNode; footer?: ReactNode; header?: ReactNode
+/**
+ * One moment of a payment, filling the whole phone, with the mark telling how it goes.
+ * Copper is kept for money in the hand and money handed over, cream for money that has settled.
+ */
+export function Moment({title, detail, amount, mood = 'loop', bold, children, footer}: {
+  title: string; detail?: string; amount?: string; mood?: Mood; bold?: boolean | 'cream'; children?: ReactNode; footer?: ReactNode
 }) {
+  const tone: Tone = bold ? 'obsidian' : 'cream'
   return (
-    <Screen header={header ?? <Header/>} footer={footer} center>
-      <Text kind="title" weight="bold" center announce style={{fontSize: 25, marginTop: 24}}>{title}</Text>
-      {detail && <Text kind="metadata" tone="muted" center style={{marginTop: 6}}>{detail}</Text>}
-      <View style={styles.picture}>{picture}</View>
-      {children}
+    <Screen back={bold === 'cream' ? color.cream : bold ? color.copper : color.obsidian} footer={footer}>
+      <View style={{flexGrow: 1, minHeight: 240, justifyContent: 'center', alignItems: 'center', paddingVertical: 24}}>
+        <Creases size={mood === 'loop' ? 132 : 164} mood={mood} label={mood === 'loop' ? title : undefined}
+          tint={bold ? color.obsidian : mood === 'apart' ? color.muted : color.copper}/>
+      </View>
+      <Arrive>
+        {amount && <Text kind="balance" tone={tone} numberOfLines={1}>{amount}<Text kind="heading" tone={tone}> USDC</Text></Text>}
+        <Text kind={amount ? 'heading' : 'title'} tone={tone} announce style={{marginTop: 6}}>{title}</Text>
+        {detail && <Text tone={bold ? 'obsidian' : 'muted'} style={{marginTop: 8}}>{detail}</Text>}
+        {children}
+      </Arrive>
+      <View style={{height: 12}}/>
     </Screen>
   )
 }
@@ -147,211 +148,116 @@ export function Card({children, style}: {children: ReactNode; style?: StyleProp<
   return <View style={[styles.card, style]}>{children}</View>
 }
 
-export function Fact({name, value}: {name: string; value: string}) {
+/** A named group of rows, as on the settings page. */
+export function Group({title, children}: {title?: string; children: ReactNode}) {
   return (
-    <View style={styles.fact} accessible accessibilityLabel={`${name}: ${value}`}>
-      <Text kind="metadata" tone="muted">{name}</Text>
-      <Text kind="metadata" style={{flexShrink: 1, textAlign: 'right'}}>{value}</Text>
+    <View style={{marginTop: 24}}>
+      {title && <Text kind="metadata" tone="muted" weight="semibold" style={{marginBottom: 8, marginLeft: 4}}>{title}</Text>}
+      <View style={styles.group}>{children}</View>
     </View>
   )
 }
 
-export function Row({icon, title, detail, end, endTone = 'cream', onPress, surface}: {
-  icon: ArtName; title: string; detail?: string; end: string; endTone?: Tone; onPress: () => void; surface?: boolean
+export function Fact({name, value, tone}: {name: string; value: string; tone?: Tone}) {
+  return (
+    <View style={styles.fact} accessible accessibilityLabel={`${name}: ${value}`}>
+      <Text kind="metadata" tone="muted">{name}</Text>
+      <Text kind="metadata" tone={tone} weight="semibold" style={{flexShrink: 1, textAlign: 'right'}}>{value}</Text>
+    </View>
+  )
+}
+
+export function Badge({icon, picture, tint = color.copper, back = color.copperSoft, size: width = 44}: {
+  icon?: ArtName; picture?: number; tint?: string; back?: string; size?: number
 }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={[title, detail, end].filter(Boolean).join(', ')} onPress={onPress}
-      style={({pressed}) => [styles.row, surface && styles.rowSurface, {opacity: pressed ? 0.7 : 1}]}>
-      <View style={[styles.badge, {backgroundColor: surface ? color.obsidian : color.surface}]}>
-        <Art name={icon} width={22} tint={color.copper}/>
-      </View>
+    <View style={{width, height: width, borderRadius: width * 0.36, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: back}}>
+      {picture ? <Image source={picture} style={{width, height: width}} accessible={false}/> : icon && <Art name={icon} width={width / 2} tint={tint}/>}
+    </View>
+  )
+}
+
+/** A person's first letter, for someone we only know by name. */
+export function Face({name, size: width = 44, bold}: {name: string; size?: number; bold?: boolean}) {
+  return (
+    <View accessible={false} style={{width, height: width, borderRadius: width / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: bold ? color.copper : color.raised}}>
+      <Text kind="heading" tone={bold ? 'obsidian' : 'cream'} style={{fontSize: width * 0.42, lineHeight: width * 0.54}}>{(name.trim()[0] ?? '?').toUpperCase()}</Text>
+    </View>
+  )
+}
+
+export function Row({left, title, detail, end, endDetail, endTone = 'cream', onPress, chevron}: {
+  left?: ReactNode; title: string; detail?: string; end?: string; endDetail?: string; endTone?: Tone
+  onPress?: () => void; chevron?: boolean
+}) {
+  const body = (
+    <>
+      {left}
       <View style={{flex: 1}}>
-        <Text numberOfLines={1}>{title}</Text>
-        {detail && <Text kind="metadata" tone="muted" style={{fontSize: 13}}>{detail}</Text>}
+        <Text weight="semibold" numberOfLines={1}>{title}</Text>
+        {detail && <Text kind="metadata" tone="muted">{detail}</Text>}
       </View>
-      <Text weight="semibold" tone={endTone}>{end}</Text>
+      {(end || endDetail) && <View style={{alignItems: 'flex-end', maxWidth: '48%'}}>
+        {end && <Text weight="semibold" tone={endTone} numberOfLines={1}>{end}</Text>}
+        {endDetail && <Text kind="metadata" tone="muted">{endDetail}</Text>}
+      </View>}
+      {chevron && <View style={{transform: [{scaleX: -1}]}}><Art name="ui/back" width={18} tint={color.muted}/></View>}
+    </>
+  )
+  if (!onPress) return <View style={styles.row}>{body}</View>
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={[title, detail, end, endDetail].filter(Boolean).join(', ')} onPress={onPress}
+      style={({pressed}) => [styles.row, {backgroundColor: pressed ? color.raised : 'transparent'}]}>
+      {body}
     </Pressable>
   )
 }
 
-export function Notice({children}: {children: ReactNode}) {
+export function Notice({children, calm}: {children: ReactNode; calm?: boolean}) {
   return (
-    <View accessibilityRole="alert" style={styles.notice}>
-      <Art name="ui/failed" width={20} tint={color.copper}/>
+    <View accessibilityRole="alert" style={[styles.notice, calm && {backgroundColor: color.surface}]}>
+      <Art name={calm ? 'ui/pending' : 'ui/failed'} width={20} tint={calm ? color.muted : color.copper}/>
       <Text kind="metadata" announce style={{flex: 1}}>{children}</Text>
     </View>
   )
 }
 
-function useLoop(durationMs: number, run = true) {
-  const still = useStill()
-  const value = useRef(new Animated.Value(0)).current
-  useEffect(() => {
-    if (still || !run) return value.setValue(0)
-    const loop = Animated.loop(Animated.timing(value, {
-      toValue: 1, duration: durationMs, easing: Easing.linear, useNativeDriver: native,
-    }))
-    loop.start()
-    return () => loop.stop()
-  }, [still, run, durationMs, value])
-  return value
-}
-
-// The three creases part and clasp again. Progress never advances the payment.
-const creases = [...art['motion/loading'].matchAll(/<path d="([^"]+)"/g)].map(match => match[1])
-const directions = [[-14, -12], [9, -8], [14, 13]] as const
-
-export function Spinner({size: width = 64, tint = color.copper}: {size?: number; tint?: string}) {
-  const phase = useLoop(motionMs.spinner)
+export function Input({value, onChange, placeholder, label, onDone, autoFocus, maxLength}: {
+  value: string; onChange: (value: string) => void; placeholder: string; label: string
+  onDone?: () => void; autoFocus?: boolean; maxLength?: number
+}) {
+  const [focus, setFocus] = useState(false)
   return (
-    <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading Airclasp"
-      style={{width, height: width}}>
-      {creases.map((d, i) => {
-        const [x, y] = directions[i]
-        const offset = i * 0.055
-        const travel = (peak: number) => phase.interpolate({
-          inputRange: [0, 0.04 + offset, 0.20 + offset, 0.33 + offset, 0.46 + offset, 0.64 + offset, 0.75 + offset, 1],
-          outputRange: [0, 0, 0.56 * peak, peak, 0.72 * peak, -0.045 * peak, 0, 0],
-        })
-        return (
-          <Animated.View key={i} style={[StyleSheet.absoluteFill, {
-            opacity: travel(-0.28).interpolate({inputRange: [-1, 0, 1], outputRange: [0, 1, 1]}),
-            transform: [{translateX: travel(x * width / 112)}, {translateY: travel(y * width / 112)}],
-          }]}>
-            <Svg width={width} height={width} viewBox="-6 -6 112 112"><Path d={d} fill={tint}/></Svg>
-          </Animated.View>
-        )
-      })}
-    </View>
+    <TextInput value={value} onChangeText={onChange} placeholder={placeholder} accessibilityLabel={label} maxLength={maxLength}
+      placeholderTextColor={color.muted} autoFocus={autoFocus} autoCorrect={false} onSubmitEditing={onDone}
+      onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} selectionColor={color.copper}
+      style={[styles.input, {borderColor: focus ? color.copper : color.line}, Platform.OS === 'web' && {outlineStyle: 'none'} as object]}/>
   )
 }
 
 export function Opening({retry}: {retry?: () => void}) {
   return (
-    <MotionSetting>
-      <View style={{flex: 1, backgroundColor: color.obsidian, alignItems: 'center', justifyContent: 'center', gap: 38, padding: 30}}>
-        {retry ? <>
-          <Art name="brand/mark" width={86}/>
-          <Text center announce>Couldn’t open this wallet. Unlock your phone and try again.</Text>
-          <Button label="Try again" onPress={retry}/>
-        </> : <Spinner size={104}/>}
-      </View>
-    </MotionSetting>
-  )
-}
-
-// Separate the particle layer from the fist. Animate only on the armed event.
-const grip = art['motion/grab']
-const specks = grip.match(/<g transform="translate[^>]+><circle[^>]*\/><\/g>/g) ?? []
-const hand = grip.replace(/<g transform="translate[^>]+><circle[^>]*\/><\/g>/g, '')
-const dust = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">' + specks.join('') + '</svg>'
-export function Grab() {
-  const still = useStill()
-  const t = useRef(new Animated.Value(still ? 1 : 0)).current
-  useEffect(() => {
-    if (still) { t.setValue(1); return }
-    const gather = Animated.timing(t, {
-      duration: motionMs.particles, toValue: 1, easing: Easing.out(Easing.cubic), useNativeDriver: native,
-    })
-    gather.start()
-    return () => gather.stop()
-  }, [still, t])
-  return (
-    <View style={{width: 260, height: 260}}>
-      <SvgXml xml={hand} width={260} height={260}/>
-      <Animated.View style={[StyleSheet.absoluteFill, {
-        opacity: t.interpolate({inputRange:[0, 0.55, 1], outputRange:[0, 1, 0.72]}),
-        transform: [{scale: t.interpolate({inputRange:[0, 1], outputRange:[1.45, 0.86]})}],
-      }]}>
-        <SvgXml xml={dust} width={260} height={260}/>
-      </Animated.View>
+    <View style={{flex: 1, backgroundColor: color.obsidian, alignItems: 'center', justifyContent: 'center', gap: 32, padding: 30}}>
+      {retry ? <>
+        <Creases size={96} mood="apart"/>
+        <Text center announce>Couldn’t open Airclasp. Unlock your phone and try again.</Text>
+        <Button label="Try again" onPress={retry}/>
+      </> : <Spinner size={104}/>}
     </View>
   )
 }
-
-/** Rings that spread from the mark while the radio is really on. */
-export function Rings({width = 260}: {width?: number}) {
-  return (
-    <View style={{width, height: width, alignItems: 'center', justifyContent: 'center'}}>
-      {[0, 1, 2].map(ring => <Ring key={ring} width={width} offset={ring / 3}/>)}
-      <Art name="brand/mark" width={width * 0.22}/>
-    </View>
-  )
-}
-
-function Ring({width, offset}: {width: number; offset: number}) {
-  const still = useStill()
-  const phase = useLoop(2400)
-  const moved = Animated.modulo(Animated.add(phase, offset), 1)
-  return (
-    <Animated.View style={[StyleSheet.absoluteFill, {
-      borderRadius: width, borderWidth: 1, borderColor: color.copper,
-      opacity: still ? 0.35 : moved.interpolate({inputRange: [0, 1], outputRange: [0.8, 0]}),
-      transform: [{scale: still ? 0.4 + offset * 0.9 : moved.interpolate({inputRange: [0, 1], outputRange: [0.25, 1]})}],
-    }]}/>
-  )
-}
-
-/** Draws attention once when a screen arrives. A plain fade under reduced motion. */
-export function Arrive({children}: {children: ReactNode}) {
-  const still = useStill()
-  const value = useRef(new Animated.Value(0)).current
-  useEffect(() => {
-    Animated.timing(value, {
-      toValue: 1, duration: still ? motionMs.reducedFade : motionMs.capsule, easing: Easing.out(Easing.cubic), useNativeDriver: native,
-    }).start()
-  }, [still, value])
-  return (
-    <Animated.View style={{opacity: value, transform: still ? [] : [
-      {scale: value.interpolate({inputRange: [0, 1], outputRange: [0.94, 1]})},
-    ]}}>
-      {children}
-    </Animated.View>
-  )
-}
-
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'delete'] as const
-const VALID = /^(0|[1-9]\d{0,5})?(\.\d{0,2})?$/
-
-/** Typing rules for amounts: no leading zeros and at most two decimals. */
-export const typeAmount = (amount: string, key: (typeof KEYS)[number]): string => {
-  if (key === 'delete') return amount.slice(0, -1)
-  const next = amount === '0' && key !== '.' ? key : amount + key
-  return VALID.test(next) ? next : amount
-}
-
-export function Keypad({amount, onChange}: {amount: string; onChange: (amount: string) => void}) {
-  return (
-    <View style={styles.keypad}>
-      {KEYS.map(key => (
-        <Pressable key={key} accessibilityRole="button" onPress={() => onChange(typeAmount(amount, key))}
-          accessibilityLabel={key === 'delete' ? 'Delete' : key === '.' ? 'Decimal point' : key}
-          style={({pressed}) => [styles.key, {backgroundColor: pressed ? color.surface : 'transparent'}]}>
-          {key === 'delete'
-            ? <SvgXml width={28} height={28} xml={DELETE}/>
-            : <Text kind="title" style={{fontSize: 26}}>{key}</Text>}
-        </Pressable>
-      ))}
-    </View>
-  )
-}
-const DELETE = `<svg viewBox="0 0 28 28"><path d="M9 6H24V22H9L3 14ZM13 11l6 6M19 11l-6 6" fill="none" stroke="${color.cream}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`
 
 const styles = StyleSheet.create({
-  screen: {flex: 1, backgroundColor: color.obsidian},
-  content: {flexGrow: 1, paddingHorizontal: 20, paddingBottom: 16},
-  footer: {paddingHorizontal: 24, paddingTop: 8, gap: 8},
-  header: {height: 56, paddingHorizontal: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
-  side: {width: minTarget, marginLeft: -12},
-  iconButton: {width: minTarget, height: minTarget, alignItems: 'center', justifyContent: 'center'},
-  button: {minHeight: 54, borderRadius: radius.pill, paddingHorizontal: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12},
-  picture: {flexGrow: 1, minHeight: 290, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch'},
+  content: {flexGrow: 1, paddingHorizontal: 20, paddingBottom: 24},
+  footer: {paddingHorizontal: 20, paddingTop: 8, gap: 10},
+  header: {minHeight: 56, paddingHorizontal: 20, paddingBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 14},
+  iconButton: {width: minTarget, height: minTarget, borderRadius: minTarget / 2, alignItems: 'center', justifyContent: 'center'},
+  button: {minHeight: 58, borderRadius: radius.pill, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10},
+  small: {minHeight: 42, paddingHorizontal: 16, gap: 7},
   card: {backgroundColor: color.surface, borderRadius: radius.card, padding: 20, alignSelf: 'stretch'},
-  fact: {flexDirection: 'row', justifyContent: 'space-between', gap: 16, paddingVertical: 9},
-  row: {flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 64, paddingVertical: 8},
-  rowSurface: {backgroundColor: color.surface, borderRadius: radius.row, paddingHorizontal: 16},
-  badge: {width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center'},
-  notice: {flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: color.copperSoft, borderRadius: radius.row, padding: 14, marginVertical: 12, alignSelf: 'stretch'},
-  keypad: {flexDirection: 'row', flexWrap: 'wrap', alignSelf: 'stretch', marginTop: 12},
-  key: {width: '33.333%', height: 62, alignItems: 'center', justifyContent: 'center', borderRadius: radius.row},
+  group: {backgroundColor: color.surface, borderRadius: radius.card, overflow: 'hidden', paddingVertical: 6},
+  fact: {flexDirection: 'row', justifyContent: 'space-between', gap: 16, paddingVertical: 8},
+  row: {flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 66, paddingVertical: 10, paddingHorizontal: 16},
+  notice: {flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: color.copperSoft, borderRadius: radius.row, padding: 16, marginTop: 14, alignSelf: 'stretch'},
+  input: {backgroundColor: color.surface, color: color.cream, fontFamily: font.medium, fontSize: size.heading, borderRadius: radius.row, borderWidth: 1.5, paddingHorizontal: 20, height: 64, marginTop: 24},
 })

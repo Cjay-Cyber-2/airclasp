@@ -1,15 +1,16 @@
 import {useEffect, useMemo, useState, useSyncExternalStore} from 'react'
 import {Pressable, ScrollView, View, useWindowDimensions} from 'react-native'
 import {SafeAreaInsetsContext} from 'react-native-safe-area-context'
-import {Opening} from '../ui/parts.tsx'
 import {PhoneApp} from '../app/app.tsx'
 import deployment from '../deployment.json'
 import {plain, type ScannerProps} from '../screens/context.ts'
-import {Art, Button, MotionSetting, Notice, Text} from '../ui/parts.tsx'
+import {MotionSetting} from '../ui/motion.tsx'
+import {Art, Button, Notice, Opening, Text} from '../ui/parts.tsx'
 import {color, minTarget, radius} from '../ui/theme.ts'
-import {forgetBoth, makePhones, setUpBoth, type BrowserPlatform, type DemoPhone} from './browser-phone.ts'
+import {DEMO_PIN, forgetBoth, makePhones, setUpBoth, type DemoPhone} from './browser-phone.ts'
+import {CameraHand} from './camera-hand.tsx'
 import {OWNER, STRANGER} from './drawn-frames.ts'
-import {CameraHand, DrawnHand} from './hands.tsx'
+import {DrawnHand} from './hands.tsx'
 
 const HANDS = {owner: 'Drawn hand', stranger: 'A stranger’s hand', camera: 'My camera'} as const
 type HandChoice = keyof typeof HANDS
@@ -68,10 +69,10 @@ export function Demo() {
         <View style={{width: '100%', maxWidth: 780, gap: 6}}>
           <Text kind="action">Try this</Text>
           <Text kind="metadata" tone="muted">1. Turn the internet off on both phones.</Text>
-          <Text kind="metadata" tone="muted">2. On Ada’s phone press Receive, type 15, press Request. On Cjay’s phone press Send, type 15, and pick Ada.</Text>
-          <Text kind="metadata" tone="muted">3. Authorize, close the hand on Cjay’s phone, then open it on Ada’s phone.</Text>
+          <Text kind="metadata" tone="muted">2. On Ada’s phone press Receive, type 15, press Ask for it. On Cjay’s phone press Send, type 15, press Find them, and pick Ada.</Text>
+          <Text kind="metadata" tone="muted">3. Type the PIN {DEMO_PIN}, close the hand on Cjay’s phone, then open it on Ada’s phone.</Text>
           <Text kind="metadata" tone="muted">4. Turn Ada’s internet back on and watch the payment settle on Stellar.</Text>
-          <Text kind="metadata" tone="muted">Then try paying with a stranger’s hand, or more than the reserve holds.</Text>
+          <Text kind="metadata" tone="muted">Then try paying with a stranger’s hand, or more than Cjay set aside. To use your own Freighter, press Start over, then Get started on a phone.</Text>
           <Button kind="plain" label="Fund a phone with Freighter" onPress={() => window.open('/#fund', '_blank', 'noopener')}/>
           <StartOver/>
         </View>
@@ -98,23 +99,7 @@ function DemoPhoneFrame({platform, phone, title, hand, preparing}: DemoPhone & {
       <View role="region" aria-label={title} style={{height: 760, borderRadius: 44, overflow: 'hidden', backgroundColor: color.obsidian}}>
         <SafeAreaInsetsContext.Provider value={NO_INSETS}>
           <PhoneApp phone={phone} Scanner={SCANNERS[hand]} openLink={openLink}/>
-          <UnlockQuestion platform={platform}/>
         </SafeAreaInsetsContext.Provider>
-      </View>
-    </View>
-  )
-}
-
-function UnlockQuestion({platform}: {platform: BrowserPlatform}) {
-  const question = useSyncExternalStore(platform.onOnline, () => platform.question)
-  if (!question) return null
-  return (
-    <View role="dialog" aria-label="Phone unlock" style={{position: 'absolute', inset: 0, backgroundColor: 'rgba(27,25,26,0.85)', justifyContent: 'flex-end'}}>
-      <View style={{backgroundColor: color.surface, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, padding: 24, gap: 12}}>
-        <Text kind="action" weight="semibold">{question.reason}</Text>
-        <Text kind="metadata" tone="muted">Simulated phone lock. On a real phone this is your fingerprint, face or PIN.</Text>
-        <Button label="Unlock" onPress={() => question.answer(true)}/>
-        <Button label="Not now" kind="plain" onPress={() => question.answer(false)}/>
       </View>
     </View>
   )

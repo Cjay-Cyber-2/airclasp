@@ -6,30 +6,30 @@ import {parseAmount} from '../airlock.ts'
 import type {Link, PayerSession, PayerState} from '../core/protocol.ts'
 import {formatUnits} from '../core/wallet.ts'
 import {feel} from '../ui/haptics.ts'
-import {Arrive, Art, Button, Card, Fact, Grab, Header, Moment, Notice, Rings, Row, Screen, Spinner, Text} from '../ui/parts.tsx'
-import {color} from '../ui/theme.ts'
-import {plain, useApp, useNow} from './context.ts'
+import {Creases} from '../ui/motion.tsx'
+import {Button, Card, Face, Fact, Header, Moment, Notice, Row, Screen, Text} from '../ui/parts.tsx'
+import {color, radius} from '../ui/theme.ts'
+import {plain, useApp, useNow, useWallet} from './context.ts'
 import {HandScan} from './hand-scan.tsx'
-import {AmountEntry, readAmount, tidy} from './reserve.tsx'
+import {AmountEntry, pretty, readAmount, tidy} from './money.tsx'
+import {EnterPin} from './pin.tsx'
 
 const ANSWER_MS = 12_000
 
 export function Send() {
-  const {phone, go} = useApp()
+  const {phone, back} = useApp()
   const [typed, setTyped] = useState('')
   const [amount, setAmount] = useState<string | null>(null)
   const available = phone.wallet.available(useNow())
   if (amount) return <Pay amount={amount} onBack={() => setAmount(null)}/>
   const units = readAmount(typed)
   return (
-    <AmountEntry title="Send nearby" amount={typed} onChange={setTyped} onBack={() => go({name: 'home'})}
-      detail={`${formatUnits(available)} USDC available`}
-      error={units && units > available ? 'Not enough in your offline reserve. Add funds while online.' : null}
-      action={<Button label="Find recipient" disabled={!units || units > available} onPress={() => setAmount(tidy(typed))}/>}/>
+    <AmountEntry title="Send" amount={typed} onChange={setTyped} onBack={back}
+      detail={`${formatUnits(available)} USDC ready to pay offline`}
+      error={units && units > available ? 'That is more than you set aside. You can add more when you have internet.' : null}
+      action={<Button label="Find them" disabled={!units || units > available} onPress={() => setAmount(tidy(typed))}/>}/>
   )
 }
-
-export const pretty = (amount: string) => `${formatUnits(parseAmount(amount))} USDC`
 
 function Pay({amount, onBack}: {amount: string; onBack: () => void}) {
   const {phone} = useApp()
@@ -60,7 +60,7 @@ function Pay({amount, onBack}: {amount: string; onBack: () => void}) {
       next.subscribe(state => {
         if (state.step !== 'offered') return
         try {
-          if (suffix(state.request.to) !== peer.suffix) throw new Error('Account changed. Choose the recipient again.')
+          if (suffix(state.request.to) !== peer.suffix) throw new Error('Their account changed. Choose them again.')
           phone.select(next, amount)
         } catch (error) {
           setProblem(plain(error))
@@ -82,32 +82,39 @@ function FindPeople({amount, problem, onPick, onBack}: {
   const {radio} = useApp().phone.platform
   const [peers, setPeers] = useState<Peer[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [picking, setPicking] = useState(false)
+  const [picking, setPicking] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let stop = () => {}
     let live = true
-    radio.prepare().then(() => { if (live) stop = radio.find(setPeers, setError) }, reason => setError(plain(reason)))
+    setError(null)
+    radio.prepare().then(() => { if (live) stop = radio.find(setPeers, setError) }, reason => { if (live) setError(plain(reason)) })
     return () => { live = false; stop() }
-  }, [radio])
+  }, [radio, attempt])
   return (
-    <Screen header={<Header title="Nearby" onBack={onBack}/>} center>
-      <View style={{marginVertical: 16}}><Rings width={220}/></View>
-      <Text kind="action" announce>{picking ? 'Connecting' : `Sending ${pretty(amount)}`}</Text>
+    <Screen header={<Header title={`Sending ${pretty(amount)} USDC`} onBack={onBack}/>}
+      footer={error && <Button label="Try again" onPress={() => setAttempt(attempt + 1)}/>}>
+      <View style={{flexGrow: 1, minHeight: 230, alignItems: 'center', justifyContent: 'center'}}>
+        {!error && <Creases size={150} label="Looking for people nearby"/>}
+      </View>
+      <Text kind="title" announce>{picking ? `Connecting to ${picking}` : peers.length ? 'Who are you paying?' : 'Looking for people nearby'}</Text>
+      <Text tone="muted" style={{marginTop: 8}}>
+        {peers.length ? 'Check that the last 4 letters match their screen.' : `Ask them to press Receive and type ${pretty(amount)}.`}
+      </Text>
       {(problem ?? error) && <Notice>{problem ?? error}</Notice>}
-      <View style={{alignSelf: 'stretch', gap: 12, marginTop: 24}}>
+      <View style={{gap: 10, marginTop: 20}}>
         {peers.map(peer => (
-          <Row key={peer.id} surface icon="ui/person" title={peer.name} end={`•••• ${peer.suffix}`} endTone="copper"
-            onPress={() => {
-              if (picking) return
-              setPicking(true)
-              void onPick(peer).finally(() => setPicking(false))
-            }}/>
+          <View key={peer.id} style={{backgroundColor: color.surface, borderRadius: radius.card, overflow: 'hidden', paddingVertical: 4}}>
+            <Row left={<Face name={peer.name} size={48} bold/>} title={peer.name} detail="Nearby" end={peer.suffix} endTone="copper" chevron
+              onPress={() => {
+                if (picking) return
+                setPicking(peer.name)
+                void onPick(peer).finally(() => setPicking(null))
+              }}/>
+          </View>
         ))}
       </View>
-      <Text kind="metadata" tone="muted" center style={{marginTop: 24}}>
-        {peers.length ? 'Check the account with the recipient.' : 'Ask them to open Receive and enter the same amount.'}
-      </Text>
-      {radio.simulated && <Text kind="metadata" tone="muted" center style={{marginTop: 8, fontSize: 12}}>Simulated radio</Text>}
+      {radio.simulated && <Text kind="metadata" tone="muted" style={{marginTop: 14}}>Simulated radio</Text>}
     </Screen>
   )
 }
@@ -116,11 +123,12 @@ function Steps({session, amount, problem, onLeave}: {
   session: PayerSession; amount: string; problem: string | null; onLeave: () => void
 }) {
   const {phone, go} = useApp()
+  const {outgoing} = useWallet()
   const state = useSyncExternalStore<PayerState>(run => session.subscribe(run), () => session.state)
   const [mismatch, setMismatch] = useState(false)
-  const [authorizing, setAuthorizing] = useState(false)
-  const [note, setNote] = useState<string | null>(null)
+  const [asking, setAsking] = useState(false)
   const after = formatUnits(phone.wallet.available(Date.now()) - parseAmount(amount))
+  const home = () => go({name: 'home'})
 
   useEffect(() => {
     if (state.step === 'armed') feel(state.retry ? 'handRejected' : 'grabArmed')
@@ -139,46 +147,41 @@ function Steps({session, amount, problem, onLeave}: {
   }, [session, state])
 
   if (state.step === 'stopped') return (
-    <Moment title="No payment sent" detail={problem ?? state.reason} picture={<Arrive><Art name="illustrations/failed" width={280}/></Arrive>}
-      footer={<><Button label="Try again" onPress={onLeave}/><Button label="Close" kind="plain" onPress={() => go({name: 'home'})}/></>}/>
+    <Moment mood="apart" title="No payment sent" detail={problem ?? state.reason}
+      footer={<><Button label="Try again" onPress={onLeave}/><Button label="Close" kind="plain" onPress={home}/></>}/>
   )
   if (state.step === 'connecting' || state.step === 'offered' || state.step === 'asking') return (
-    <Moment title="Checking the request" detail={pretty(amount)} picture={<Spinner/>}
-      footer={<Button label="Cancel" onPress={onLeave}/>}/>
+    <Moment title="Checking their request" amount={pretty(amount)} footer={<Button label="Cancel" kind="quiet" onPress={onLeave}/>}/>
   )
   const {name, to} = state.request
+  if (state.step === 'accepted' && asking) return (
+    <EnterPin title="Enter your PIN" detail={`Pay ${pretty(amount)} USDC to ${name}`} onBack={() => setAsking(false)}
+      check={pin => phone.authorize(session, state.request, pin)} onDone={() => setAsking(false)}/>
+  )
   if (state.step === 'accepted') return (
-    <Screen center header={<Header title="Review payment" onBack={onLeave}/>}
-      footer={<Button label="Authorize" busy={authorizing} onPress={() => {
-        setAuthorizing(true)
-        setNote(null)
-        phone.authorize(session, state.request)
-          .then(done => { if (!done) setNote('Your phone was not unlocked, so nothing was approved.') }, reason => setNote(plain(reason))).finally(() => setAuthorizing(false))
-      }}/>}>
-      <View style={{width: 86, height: 86, borderRadius: 43, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center', marginTop: 32}}>
-        <Art name="ui/person" width={46} tint={color.copper}/>
+    <Screen header={<Header title="Check the payment" onBack={onLeave}/>} footer={<Button label="Continue" onPress={() => setAsking(true)}/>}>
+      <View style={{flexGrow: 1, justifyContent: 'center', paddingVertical: 24, gap: 14}}>
+        <Face name={name} size={84} bold/>
+        <View>
+          <Text kind="heading">{name}</Text>
+          <Text kind="balance" announce numberOfLines={1} style={{fontSize: 64, lineHeight: 72}}>{pretty(amount)}<Text kind="title"> USDC</Text></Text>
+        </View>
       </View>
-      <Text kind="action" style={{fontSize: 20, marginTop: 20}}>{name} · {suffix(to)}</Text>
-      <Text kind="title" announce style={{fontSize: 36, marginTop: 16, marginBottom: 28}}>{pretty(amount)}</Text>
       <Card>
-        <Fact name="Request" value="Matches"/>
-        <Fact name="Recipient" value={to}/>
-        <Fact name="Reserve after" value={`${after} USDC`}/>
-        <Fact name="Network" value="Stellar Testnet"/>
+        <Fact name="Their request" value="Matches" tone="good"/>
+        <Fact name="Their account" value={`${to.slice(0, 6)}…${to.slice(-6)}`}/>
+        <Fact name="You’ll have left" value={`${after} USDC`}/>
+        <Fact name="Network" value="Stellar test network"/>
       </Card>
-      {note && <Notice>{note}</Notice>}
-      <Text kind="metadata" tone="muted" center style={{marginTop: 28}}>Open your hand after approval.</Text>
+      <Text kind="metadata" tone="muted" style={{marginTop: 16}}>Next: your PIN, then your hand.</Text>
     </Screen>
   )
   if (mismatch) return (
-    <Moment title="Palm didn’t match" detail="No payment sent" picture={<Arrive><Art name="illustrations/failed" width={280}/></Arrive>}
-      footer={<>
-        <Button label="Try again" onPress={() => setMismatch(false)}/>
-        <Button label="Cancel" kind="plain" onPress={onLeave}/>
-      </>}/>
+    <Moment mood="apart" title="That palm didn’t match" detail="Nothing was sent."
+      footer={<><Button label="Try again" onPress={() => setMismatch(false)}/><Button label="Cancel" kind="plain" onPress={onLeave}/></>}/>
   )
   if (state.step === 'approved') return (
-    <HandScan mode="grab" detail={`${name} · ${pretty(amount)}`} onCancel={onLeave}
+    <HandScan mode="grab" detail={`${pretty(amount)} USDC for ${name}`} onCancel={onLeave}
       onPalms={([palm], simulated) => {
         if (session.grab(palm, simulated) || session.state.step !== 'approved') return
         feel('handRejected')
@@ -186,27 +189,28 @@ function Steps({session, amount, problem, onLeave}: {
       }}/>
   )
   if (state.step === 'armed') return (
-    <Moment title={`Ready to send to ${name}`} detail={`Open your fist over ${name}’s phone`}
-      picture={<Arrive><Grab/></Arrive>}
-      footer={<Button label="Cancel" onPress={onLeave}/>}>
-      <Text kind="title" center style={{fontWeight: undefined}}>{pretty(amount)}</Text>
-      {state.retry && <Notice>That hand didn’t match. Nothing was sent. Close your fist and try once more.</Notice>}
+    <Moment bold mood="clasp" amount={pretty(amount)} title="It’s in your hand" detail={`Keep your fist closed, hold it over ${name}’s phone, then open it.`}
+      footer={<Button label="Cancel" kind="dark" onPress={onLeave}/>}>
+      {state.retry && <Text tone="obsidian" weight="bold" announce style={{marginTop: 14}}>That hand didn’t match. Nothing was sent. Close your fist and try once more.</Text>}
     </Moment>
   )
-  if (state.step === 'sending') return (
-    <Moment title={`Sending to ${name}`} detail="Waiting for the other phone to save it" picture={<Spinner/>}/>
+  if (state.step === 'sending') return <Moment amount={pretty(amount)} title={`Handing it to ${name}`} detail="Waiting for their phone to save it"/>
+
+  const {paymentId} = state.payment
+  const settled = outgoing.some(payment => payment.paymentId === paymentId && payment.settled)
+  const footer = (
+    <>
+      <Button label="Done" kind="dark" onPress={home}/>
+      <Button label="See receipt" kind="ink" onPress={() => go({name: 'receipt', direction: 'out', id: paymentId})}/>
+    </>
   )
-  const receipt = {name: 'receipt', direction: 'out', id: state.payment.paymentId} as const
-  const delivered = state.step === 'delivered'
+  if (settled) return <Moment bold="cream" mood="clasp" amount={pretty(amount)} title="Payment settled" detail={`${name} has it in their wallet, on Stellar.`} footer={footer}/>
+  if (state.step === 'delivered') return (
+    <Moment bold mood="clasp" amount={pretty(amount)} title={`Sent to ${name}`} detail={`It settles by itself when ${name}’s phone has internet.`} footer={footer}/>
+  )
   return (
-    <Moment title={delivered ? `Sent to ${name}` : 'Check payment'}
-      detail={delivered ? 'Settles when either phone is online' : `${name}’s phone did not confirm it`}
-      picture={<Arrive><Art name="illustrations/pending" width={280}/></Arrive>}
-      footer={<><Button label="View receipt" onPress={() => go(receipt)}/><Button label="Done" kind="plain" onPress={() => go({name: 'home'})}/></>}>
-      <Text kind="title" center>{pretty(amount)}</Text>
-      {!delivered && <Text kind="metadata" tone="muted" center style={{marginTop: 8}}>
-        It may have arrived. The money stays set aside so it can’t be spent twice.
-      </Text>}
-    </Moment>
+    <Moment mood="apart" amount={pretty(amount)} title={`${name}’s phone didn’t confirm it`}
+      detail="It may still have arrived, so don’t pay twice. The money stays set aside until you know."
+      footer={<><Button label="See receipt" onPress={() => go({name: 'receipt', direction: 'out', id: paymentId})}/><Button label="Done" kind="plain" onPress={home}/></>}/>
   )
 }

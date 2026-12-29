@@ -6,13 +6,12 @@
 <title>Airclasp palm scanner</title>
 <style>
   html, body { margin: 0; height: 100%; background: #1B191A; overflow: hidden }
-  video, canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
   .mirror { transform: scaleX(-1) }
 </style>
 </head>
 <body>
 <video id="camera" playsinline muted aria-label="Camera"></video>
-<canvas id="outline" aria-hidden="true"></canvas>
 <script src="scanner.js"></script>
 </body>
 </html>

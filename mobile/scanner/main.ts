@@ -3,16 +3,13 @@
 import {FilesetResolver, HandLandmarker} from '@mediapipe/tasks-vision'
 import type {Hand, Point} from '../src/core/palm.ts'
 import {ScanMachine, type ScanMode, type ScanStep} from '../src/core/scan.ts'
-import {drawOutline} from './outline.ts'
 
 type NativeWindow = Window & {ReactNativeWebView?: {postMessage(text: string): void}}
 const options = new URLSearchParams(location.hash.slice(1))
 const mode = options.get('mode') as ScanMode
 const facing = options.get('facing') === 'environment' ? 'environment' : 'user'
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const video = document.querySelector('video')!
-const outline = document.querySelector('canvas')!
 const work = document.createElement('canvas')
 const workContext = work.getContext('2d', {willReadFrequently: true})!
 
@@ -43,8 +40,9 @@ async function openModel(): Promise<HandLandmarker> {
     wasmLoaderPath: url(script, 'text/javascript'), wasmBinaryPath: url(binary, 'application/wasm'),
   } as Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>, {
     baseOptions: {modelAssetBuffer: new Uint8Array(model), delegate: 'CPU'},
-    runningMode: 'VIDEO', numHands: 2,
-    minHandDetectionConfidence: 0.6, minTrackingConfidence: 0.6,
+    runningMode: 'VIDEO', numHands: 1,
+    // Low, so a fist or a hand in poor light is still found. The palm match decides, not the model.
+    minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.4,
   })
 }
 
@@ -58,8 +56,17 @@ async function openCamera() {
   const actual = stream.getVideoTracks()[0].getSettings().facingMode
   const mirrored = (actual ?? facing) !== 'environment'
   video.classList.toggle('mirror', mirrored)
-  outline.classList.toggle('mirror', mirrored)
   await video.play()
+}
+
+let lit = false
+/** Turns on the camera's own light in a dark room, on cameras that have one. */
+function lamp() {
+  if (lit) return
+  lit = true
+  const track = (video.srcObject as MediaStream).getVideoTracks()[0]
+  const able = track.getCapabilities?.() as {torch?: boolean} | undefined
+  if (able?.torch) track.applyConstraints({advanced: [{torch: true} as MediaTrackConstraintSet]}).catch(() => {})
 }
 
 function pixels() {
@@ -77,18 +84,16 @@ async function run() {
     tell({type: 'ready'})
     const machine = new ScanMachine(mode)
     let last = ''
-    let seenSince = 0
     const tick = (atMs: number) => {
       if (video.readyState >= 2) {
         const {videoWidth: width, videoHeight: height} = video
         const found = landmarker.detectForVideo(video, atMs)
-        const points: Point[] | undefined = (found.landmarks.length === 1 ? found.landmarks[0] : undefined)?.map(p => ({x: p.x * width, y: p.y * height}))
+        const points: Point[] | undefined = found.landmarks[0]?.map(p => ({x: p.x * width, y: p.y * height}))
         // The model names hands as if the picture were mirrored. Ours is not, so swap.
         const side: Hand = found.handedness[0]?.[0].categoryName === 'Left' ? 'right' : 'left'
-        seenSince = points ? seenSince || atMs : 0
-        drawOutline(outline, points ?? null, width, height, still ? 1 : (atMs - seenSince) / 600)
-        const step = machine.next({atMs, multiple: found.landmarks.length > 1, width, height, pixels, hand: points ? {side, points} : null})
+        const step = machine.next({atMs, width, height, pixels, hand: points ? {side, points} : null})
         report(step)
+        if (step.hint === 'dark') lamp()
         if (step.palms) return finish(step)
       }
       requestAnimationFrame(tick)

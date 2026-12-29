@@ -8,7 +8,7 @@ import {toHex} from './bytes.ts'
 import {claimMessage, signClaim, verifyClaim} from './claim.ts'
 import {PacketReader, toPackets} from './framing.ts'
 import {PayeeSession, PayerSession, type Environment, type Link} from './protocol.ts'
-import {paymentId} from './request.ts'
+import {mayReceive, paymentId, receiveMessage, signText} from './request.ts'
 import {SecureChannel, sessionKeys} from './session.ts'
 import {buildTemplate, type PalmCode} from './palm.ts'
 import {Wallet, type KeyValueStore, type ReserveListing} from './wallet.ts'
@@ -30,7 +30,7 @@ const hand = (seed: number): PalmCode => {
   let cells = ''
   for (let i = 0; i < 1024; i++) {
     state = (state * 1103515245 + 12345) % 2147483648
-    cells += Math.floor(state / 2147483648 * 6)
+    cells += Math.floor(state / 2147483648 * 12).toString(12)
   }
   return {hand: 'right', cells: [cells]}
 }
@@ -55,16 +55,20 @@ function wire(tap: (from: 'payer' | 'payee', bytes: Uint8Array) => boolean = () 
   return {payer: link(0), payee: link(1), drop: () => ends.forEach(end => end.close.forEach(handler => handler()))}
 }
 
-function phone(name: string, seed: number, clock: {now: number}, store = memory()) {
+function phone(name: string, seed: number, clock: {now: number}, store = memory(), walletApp = false) {
   const accountSecret = new Uint8Array(32).fill(seed)
   const deviceSecret = new Uint8Array(32).fill(seed + 100)
   const account = StrKey.encodeEd25519PublicKey(ed25519.getPublicKey(accountSecret))
+  // With a wallet app, a separate phone key asks for payments and the wallet vouches for it once.
+  const receiveSecret = walletApp ? new Uint8Array(32).fill(seed + 50) : accountSecret
+  const receiveProof = walletApp
+    ? signText(receiveMessage(account, toHex(ed25519.getPublicKey(receiveSecret))), accountSecret) : ''
   const wallet = new Wallet(store)
   if (!wallet.state.account) wallet.setProfile(name, account)
   const env: Environment = {
     deployment, wallet, now: () => clock.now, random: size => new Uint8Array(randomBytes(size)),
   }
-  return {name, account, accountSecret, deviceSecret, wallet, env, store}
+  return {name, account, accountSecret, receiveSecret, receiveProof, deviceSecret, wallet, env, store}
 }
 type Phone = ReturnType<typeof phone>
 
@@ -88,7 +92,7 @@ const secrets = (payer: Phone) => ({template, deviceSecret: payer.deviceSecret.s
 
 function meet(payer: Phone, payee: Phone, amount: string, link = wire()) {
   const receiving = new PayeeSession(link.payee, payee.env, {
-    name: payee.name, account: payee.account, accountSecret: payee.accountSecret, amount,
+    name: payee.name, account: payee.account, receiveSecret: payee.receiveSecret, receiveProof: payee.receiveProof, amount,
   })
   const paying = new PayerSession(link.payer, payer.env)
   return {receiving, paying, link}
@@ -314,4 +318,24 @@ test('a reserve list from the future cannot authorize a payment', () => {
 })
 test('a zero-sized radio packet is rejected before fragmentation', () => {
   assert.throws(() => toPackets(new Uint8Array([1]),0), /packet size/)
+})
+
+test('a phone key may ask for payments only with its wallet\'s signed word', () => {
+  const {clock, payer} = setup()
+  const listings = payer.wallet.state.listings
+  const eve = {...phone('Eve', 4, clock, memory(), true)}
+  eve.wallet.setListings(listings, START)
+  assert.equal(pay(payer, eve, '15').paying.state.step, 'delivered')
+  assert.equal(eve.wallet.state.incoming[0].signed.claim.to, eve.account)
+  const forged = {...eve, receiveProof: phone('Mal', 5, clock, memory(), true).receiveProof}
+  assert.equal(meet(payer, forged, '15').paying.state.step, 'stopped')
+  assert.equal(meet(payer, {...eve, receiveProof: ''}, '15').paying.state.step, 'stopped')
+})
+
+test('the wallet message is signed the standard Stellar way', () => {
+  // From the examples in SEP-53.
+  const secret = StrKey.decodeEd25519SecretSeed('SAKICEVQLYWGSOJS4WW7HZJWAHZVEEBS527LHK5V4MLJALYKICQCJXMW')
+  assert.equal(Buffer.from(signText('Hello, World!', secret), 'hex').toString('base64'),
+    'fO5dbYhXUhBMhe6kId/cuVq/AfEnHRHEvsP8vXh03M1uLpi5e46yO2Q8rEBzu3feXQewcQE5GArp88u6ePK6BA==')
+  assert.equal(mayReceive('GBXFXNDLV4LSWA4VB7YIL5GBD7BVNR22SGBTDKMO2SBZZHDXSKZYCP7L', '00'.repeat(32), 'zz'), false)
 })

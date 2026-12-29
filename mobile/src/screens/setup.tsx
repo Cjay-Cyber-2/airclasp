@@ -1,38 +1,62 @@
 import {useState} from 'react'
-import {TextInput} from 'react-native'
-import {START_BALANCE} from '../app/phone.ts'
-import {Arrive, Art, Button, Header, Moment, Notice, Screen, Spinner, Text} from '../ui/parts.tsx'
-import {color, font, radius, size} from '../ui/theme.ts'
-import {useApp, useTask} from './context.ts'
+import {View} from 'react-native'
+import {Creases} from '../ui/motion.tsx'
+import {HandSign} from '../ui/hand.tsx'
+import {Art, Button, Header, Input, Moment, Notice, Screen, Text} from '../ui/parts.tsx'
+import {color, radius} from '../ui/theme.ts'
+import {useApp, useTask, useWallet} from './context.ts'
 import {HandScan} from './hand-scan.tsx'
+import {ChoosePin} from './pin.tsx'
+import {ConnectWallet} from './wallet.tsx'
 
-export function Setup() {
+type Step = 'welcome' | 'name' | 'pin' | 'wallet' | 'palm'
+
+/** First run: a name, a PIN, a wallet and, if they like, their palm. */
+export function Setup({onStart, onDone}: {onStart: () => void; onDone: () => void}) {
   const {phone} = useApp()
-  const [asking, setAsking] = useState(false)
-  const [name, setName] = useState('')
-  const task = useTask()
-  if (!asking) return (
-    <Moment title="Money in your hands." detail="Offline payments on Stellar"
-      picture={<Arrive><Art name="brand/glass" width={280}/></Arrive>}
-      footer={<Button label="Get started" onPress={() => setAsking(true)}/>}/>
-  )
-  if (task.busy) return (
-    <Moment title="Making your wallet" detail="This takes a few seconds on Stellar's test network" picture={<Spinner/>}/>
-  )
-  const submit = () => void task.run(() => phone.createWallet(name))
+  const wallet = useWallet()
+  const [step, setStep] = useState<Step>('welcome')
+  const [name, setName] = useState(wallet.name)
+  switch (step) {
+    case 'welcome': return <Welcome onNext={() => {
+      onStart()
+      // Someone who used Airclasp before it had a PIN only needs to choose one.
+      setStep(wallet.account ? 'pin' : 'name')
+    }}/>
+    case 'name': {
+      const next = () => {
+        if (!name.trim()) return
+        phone.wallet.setName(name.trim())
+        setStep('pin')
+      }
+      return (
+        <Screen header={<Header onBack={() => setStep('welcome')}/>} footer={<Button label="Continue" disabled={!name.trim()} onPress={next}/>}>
+          <Text kind="title" style={{marginTop: 12}}>What should people call you?</Text>
+          <Text tone="muted" style={{marginTop: 8}}>Your name shows on the other phone when you pay or get paid.</Text>
+          <Input value={name} onChange={setName} placeholder="Your name" label="Your name" maxLength={24} autoFocus onDone={next}/>
+        </Screen>
+      )
+    }
+    case 'pin': return <ChoosePin onBack={wallet.account ? undefined : () => setStep('name')}
+      onChosen={pin => void phone.setPin(pin).then(() => wallet.account ? onDone() : setStep('wallet'))}/>
+    case 'wallet': return <ConnectWallet onDone={() => setStep('palm')}/>
+    case 'palm': return <Enroll onDone={onDone} onCancel={onDone}/>
+  }
+}
+
+function Welcome({onNext}: {onNext: () => void}) {
   return (
-    <Screen header={<Header title="Your wallet" onBack={() => setAsking(false)}/>}
-      footer={<Button label="Create test wallet" disabled={!name.trim()} onPress={submit}/>}>
-      <Text kind="title" weight="bold" style={{fontSize: 25, marginTop: 24}}>What should people see?</Text>
-      <Text kind="metadata" tone="muted" style={{marginTop: 8}}>This name appears on the other phone when you pay or get paid.</Text>
-      <TextInput value={name} onChangeText={setName} maxLength={24} autoFocus placeholder="Your name"
-        placeholderTextColor={color.muted} accessibilityLabel="Your name" onSubmitEditing={() => name.trim() && submit()}
-        style={{backgroundColor: color.surface, color: color.cream, fontFamily: font.medium, fontSize: size.action, borderRadius: radius.row, paddingHorizontal: 20, height: 56, marginTop: 24}}/>
-      {task.error && <Notice>{task.error}</Notice>}
-      <Text kind="metadata" tone="muted" style={{marginTop: 24}}>
-        Airclasp makes a new account on Stellar's test network and puts {START_BALANCE} test USDC in it. It has no real value.
-      </Text>
-    </Screen>
+    <View style={{flex: 1, backgroundColor: color.copper, overflow: 'hidden'}}>
+      <View style={{position: 'absolute', right: -130, top: -50}}><Creases size={540} tint={color.copperDeep} mood="loop"/></View>
+      <Screen back="transparent" header={<View style={{paddingHorizontal: 20, height: 48, justifyContent: 'center', alignItems: 'flex-start'}}>
+        <Art name="brand/airclasp-on-dark" width={132} height={27} tint={color.obsidian} label="Airclasp"/>
+      </View>}
+        footer={<Button kind="dark" label="Get started" onPress={onNext}/>}>
+        <View style={{flex: 1, minHeight: 260}}/>
+        <Text kind="hero" tone="obsidian" style={{fontSize: 56, lineHeight: 56, letterSpacing: -2.4}}>Pay with your hand. No signal needed.</Text>
+        <Text kind="action" tone="obsidian" style={{marginTop: 16, marginBottom: 12}}>Close your hand over your phone, open it over a friend’s, and the USDC is theirs.</Text>
+      </Screen>
+    </View>
   )
 }
 
@@ -41,24 +65,26 @@ export function Enroll({onDone, onCancel}: {onDone: () => void; onCancel: () => 
   const [reading, setReading] = useState(false)
   const task = useTask()
   if (reading) return (
-    <HandScan mode="enroll" detail="Three looks at the same palm" onCancel={onCancel}
+    <HandScan mode="enroll" detail="Three looks at the same hand" onCancel={onCancel}
       onPalms={palms => {
         setReading(false)
         void task.run(() => phone.enroll(palms)).then(saved => saved && onDone())
       }}/>
   )
-  if (task.busy) return <Moment title="Saving your palm" picture={<Spinner/>}/>
+  if (task.busy) return <Moment title="Saving your palm"/>
   return (
-    <Moment title="Teach it your palm" detail="Needed once, before your first payment"
-      picture={<Art name="motion/scan-guide" width={280}/>}
-      footer={<>
-        <Button label="Read my palm" onPress={() => setReading(true)}/>
-        <Button label="Not now" kind="plain" onPress={onCancel}/>
-      </>}>
-      {task.error && <Notice>{task.error}</Notice>}
-      <Text kind="metadata" tone="muted" center>
-        Your palm lines become a code that is locked on this phone. No picture is kept. When you pay, the other phone reads your hand and sends its code back to yours to compare. Your phone's own lock still guards every payment.
+    <Screen header={<Header onBack={onCancel}/>} footer={<>
+      <Button label="Read my palm" onPress={() => setReading(true)}/>
+      <Button label="Not now" kind="plain" onPress={onCancel}/>
+    </>}>
+      <View style={{backgroundColor: color.surface, borderRadius: radius.card, alignItems: 'center', paddingVertical: 30, marginTop: 8}}>
+        <HandSign pose="open" size={180} tint={color.copper} shade={color.surface}/>
+      </View>
+      <Text kind="title" style={{marginTop: 28}}>Teach it your palm</Text>
+      <Text tone="muted" style={{marginTop: 10}}>
+        The lines on your palm become a code that is locked on this phone. No picture is kept. You do this once, before your first payment.
       </Text>
-    </Moment>
+      {task.error && <Notice>{task.error}</Notice>}
+    </Screen>
   )
 }

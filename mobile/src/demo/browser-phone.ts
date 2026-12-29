@@ -1,3 +1,4 @@
+import {freighterExtension} from '../app/freighter-extension.ts'
 import {Phone} from '../app/phone.ts'
 import type {Platform} from '../app/platform.ts'
 import {SimulatedAir} from '../app/simulated-radio.ts'
@@ -5,7 +6,8 @@ import {parseAmount} from '../airlock.ts'
 import type {Network} from '../chain/chain.ts'
 import {palmsFrom} from './drawn-frames.ts'
 
-export type Question = {reason: string; answer: (yes: boolean) => void}
+/** Shown on the page, because the judge holds both phones. */
+export const DEMO_PIN = '1234'
 
 /** Pretend hardware for one phone on the demo page. Its internet can be switched off. */
 export class BrowserPlatform implements Platform {
@@ -13,9 +15,7 @@ export class BrowserPlatform implements Platform {
   readonly radio: Platform['radio']
   readonly store: Platform['store']
   readonly secrets: Platform['secrets']
-  /** Set while "Set up both phones" runs, so its own setup steps do not each ask for a tap. */
-  settingUp = false
-  question: Question | null = null
+  readonly freighter = freighterExtension
   #online = true
   #listeners = new Set<() => void>()
 
@@ -29,7 +29,7 @@ export class BrowserPlatform implements Platform {
     }
     // Worthless testnet keys only. The phone app keeps its keys in the phone's secure storage.
     this.secrets = {
-      removePalm: async () => localStorage.removeItem(key('secret:palm')),
+      remove: async name => localStorage.removeItem(key(`secret:${name}`)),
       get: async name => localStorage.getItem(key(`secret:${name}`)),
       set: async (name, value) => localStorage.setItem(key(`secret:${name}`), value),
     }
@@ -47,16 +47,6 @@ export class BrowserPlatform implements Platform {
     this.#online = online
     this.#changed()
   }
-
-  unlock = (reason: string) => this.settingUp ? Promise.resolve(true) : new Promise<boolean>(resolve => {
-    this.question?.answer(false)
-    this.question = {reason, answer: yes => {
-      this.question = null
-      this.#changed()
-      resolve(yes)
-    }}
-    this.#changed()
-  })
 }
 
 export type DemoPhone = {platform: BrowserPlatform; phone: Phone; title: string}
@@ -72,22 +62,20 @@ export function makePhones(network: Network): [DemoPhone, DemoPhone] {
 
 /** Runs the same calls the setup screens make, on the real test network. */
 export async function setUpBoth([payer, payee]: [DemoPhone, DemoPhone], person: number, say: (step: string) => void) {
-  payer.platform.settingUp = true
-  try {
-    say('Making two test wallets on Stellar')
-    await Promise.all([[payer, 'Cjay'], [payee, 'Ada']].map(async ([entry, name]) => {
-      const {phone} = entry as DemoPhone
-      if (!phone.wallet.state.account) await phone.createWallet(name as string)
-    }))
-    say('Teaching Cjay’s phone the drawn palm')
-    if (!payer.phone.hasPalm) await payer.phone.enroll(palmsFrom('enroll', person))
-    say('Locking 100 test USDC in Cjay’s offline reserve')
-    if (!payer.phone.wallet.available(Date.now())) await payer.phone.addFunds(parseAmount('100').toString())
-    say('Letting Ada’s phone copy the public list of reserves')
-    await payee.phone.sync()
-  } finally {
-    payer.platform.settingUp = false
-  }
+  say('Making two test wallets on Stellar')
+  await Promise.all([[payer, 'Cjay'], [payee, 'Ada']].map(async ([entry, name]) => {
+    const {phone} = entry as DemoPhone
+    if (phone.wallet.state.account) return
+    if (!phone.hasPin) await phone.setPin(DEMO_PIN)
+    phone.wallet.setName(name as string)
+    await phone.connect('airclasp')
+  }))
+  say('Teaching Cjay’s phone the drawn palm')
+  if (!payer.phone.hasPalm) await payer.phone.enroll(palmsFrom('enroll', person))
+  say('Setting 100 test USDC aside on Cjay’s phone')
+  if (!payer.phone.wallet.available(Date.now())) await payer.phone.addFunds(parseAmount('100').toString(), DEMO_PIN)
+  say('Letting Ada’s phone copy the public list of reserves')
+  await payee.phone.sync()
 }
 
 export function forgetBoth() {

@@ -2,16 +2,8 @@
   "expo": {
     "name": "Airclasp",
     "slug": "airclasp",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "icon": "../assets/icons/icon.png",
-    "ios": {
-      "icon": "../assets/icons/icon.png",
-      "bundleIdentifier": "app.airclasp",
-      "infoPlist": {
-        "NSBluetoothAlwaysUsageDescription": "Airclasp connects nearby phones for payments without internet.",
-        "NSFaceIDUsageDescription": "Approve your palm enrollment and payment details before signing."
-      }
-    },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "../assets/icons/adaptive.png",
@@ -29,7 +21,6 @@
     },
     "platforms": [
       "android",
-      "ios",
       "web"
     ],
     "orientation": "portrait",
@@ -50,7 +41,6 @@
         }
       ],
       "expo-secure-store",
-      "expo-local-authentication",
       "expo-sqlite",
       "expo-font",
       [
@@ -69,6 +59,7 @@
           }
         }
       ]
-    ]
+    ],
+    "scheme": "airclasp"
   }
 }

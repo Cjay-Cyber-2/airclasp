@@ -9,7 +9,7 @@ function pair(packetSize = 20, answers = true) {
   const emit = (side: number, event: string, value: unknown) => handlers[side].get(event)?.forEach(run => run(value))
   const sent: string[] = []
   const modules = [0, 1].map(side => ({
-    isOn: () => true,
+    power: async () => true,
     listen: async (name: string, suffix: string) => emit(1 - side, 'onPeer', {id: 'phone', name, suffix}),
     stopListening: async () => {}, find: async () => {}, stopFinding: async () => {},
     connect: async () => {
@@ -59,8 +59,8 @@ test('a failed connection is an error, not a silent wait', async () => {
   await assert.rejects(attempt, /Could not connect/)
 })
 
-test('asynchronous iPhone power check waits for permission and refuses an off radio', async () => {
-  const radio = new BluetoothRadio({addListener: () => ({remove(){}})} as unknown as RadioModule,
-    async () => true, async () => false)
-  await assert.rejects(radio.prepare(), /Turn on Bluetooth/)
+test('says so when the person leaves Bluetooth off', async () => {
+  const radio = new BluetoothRadio({addListener: () => ({remove() {}}), power: async () => false} as unknown as RadioModule,
+    async () => true)
+  await assert.rejects(radio.prepare(), /needs Bluetooth/)
 })

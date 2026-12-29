@@ -5,7 +5,8 @@ import {useState} from 'react'
 import {ScrollView, TextInput, View} from 'react-native'
 import {fundingPlan} from '../chain/funding.ts'
 import deployment from '../deployment.json'
-import {Button, Card, Fact, MotionSetting, Notice, Text} from '../ui/parts.tsx'
+import {Button, Card, Fact, Notice, Text} from '../ui/parts.tsx'
+import {MotionSetting} from '../ui/motion.tsx'
 import {color, font} from '../ui/theme.ts'
 import {useTask} from './context.ts'
 
@@ -50,11 +51,11 @@ export function Funding() {
     <View style={{padding:24, maxWidth:510, width:'100%', gap:18, marginTop:32}}>
       <Text tone="copper" weight="semibold">AIRCLASP   /   STELLAR TESTNET</Text>
       <Text kind="title" weight="bold">{done ? 'Funding confirmed' : 'Fund your phone'}</Text>
-      <Text tone="muted">{done ? 'On your phone, tap Sync now, then Reserve and Add funds.' :
+      <Text tone="muted">{done ? 'On your phone, press Sync now, then Set money aside.' :
         'Swap test XLM from Freighter for Airclasp test USDC. Your phone holds a separate account. Never paste a secret key.'}</Text>
       {!from ? <Button label="Connect Freighter" busy={task.busy} onPress={() => void task.run(connect)}/> :
       !review ? <>
-        <Text>Copy the public account from My wallet on the phone.</Text>
+        <Text>Copy the public account from the Wallet page on the phone.</Text>
         <TextInput placeholder="G…" accessibilityLabel="Airclasp public account" placeholderTextColor={color.muted} style={input}
           value={to} autoCorrect={false} onChangeText={v=>setTo(v.trim())}/>
         <Text>Test USDC to receive</Text>

@@ -1,59 +1,25 @@
-import {useEffect, useRef} from 'react'
+import {useState} from 'react'
 import {View} from 'react-native'
-import {drawOutline, fillHand} from '../../scanner/outline.ts'
-import {hearScanner} from '../app/scanner-messages.ts'
+import Svg from 'react-native-svg'
 import type {ScannerProps} from '../screens/context.ts'
+import {HandShape} from '../ui/hand.tsx'
 import {Button, Text} from '../ui/parts.tsx'
-import {SIZE, type DrawnFrame} from './drawn-frames.ts'
+import {color} from '../ui/theme.ts'
+import {drawnFrame, SIZE, type DrawnFrame} from './drawn-frames.ts'
 import {useDrawnHand} from './use-drawn-hand.ts'
-
-/** The real palm reader, using this computer's camera. */
-export function CameraHand(props: ScannerProps) {
-  const frame = useRef<HTMLIFrameElement>(null)
-  const latest = useRef(props)
-  latest.current = props
-  useEffect(() => {
-    const hear = (event: MessageEvent) => {
-      if (event.source === frame.current?.contentWindow) hearScanner(String(event.data), latest.current)
-    }
-    addEventListener('message', hear)
-    return () => removeEventListener('message', hear)
-  }, [])
-  return <iframe ref={frame} title="Palm reader" allow="camera" src={`/scanner/index.html#mode=${props.mode}&facing=user`}
-    style={{border: 0, width: '100%', height: '100%', position: 'absolute', inset: 0}}/>
-}
 
 /** A drawn hand for people without a camera. Same reader rules, clearly labelled. */
 export function DrawnHand(props: ScannerProps & {person: number}) {
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const {shown, action, show} = useDrawnHand(props, (frame, index) => paint(canvas.current!, frame, index / 12))
+  const [frame, setFrame] = useState<DrawnFrame | null>(null)
+  const {shown, action, show} = useDrawnHand(props, setFrame)
+  const {points} = (frame ?? drawnFrame(props.mode, props.person, 0)).hand!
   return (
-    <View style={{position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', gap: 12}}>
-      <canvas ref={canvas} aria-hidden="true" style={{position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain'}}/>
-      {!shown && <Button label={action} kind="primary" onPress={show}/>}
+    <View style={{flex: 1, alignItems: 'center', justifyContent: 'flex-end', padding: 14}}>
+      <Svg style={{position: 'absolute', inset: 0, opacity: shown ? 1 : 0.25}} viewBox={`0 0 ${SIZE.width} ${SIZE.height}`}>
+        <HandShape points={points} tint="#E3B79C" shade={color.surface}/>
+      </Svg>
       <Text kind="metadata" tone="muted" style={{position: 'absolute', top: 12, fontSize: 12}}>Simulated hand</Text>
+      {!shown && <Button label={action} kind="light" onPress={show}/>}
     </View>
   )
-}
-
-const skin = typeof document === 'undefined' ? null : document.createElement('canvas')
-
-function paint(canvas: HTMLCanvasElement, {image, pose, hand}: DrawnFrame, sweep: number) {
-  drawOutline(canvas, hand!.points, SIZE.width, SIZE.height, sweep)
-  if (pose === 'fist') return
-  Object.assign(skin!, SIZE)
-  const context = skin!.getContext('2d')!
-  const {points} = hand!
-  fillHand(context, points, Math.hypot(points[5].x - points[17].x, points[5].y - points[17].y), 0)
-  const pixels = context.getImageData(0, 0, SIZE.width, SIZE.height)
-  for (let i = 0; i < image.data.length; i++) {
-    const tone = image.data[i]
-    pixels.data.set([tone, tone * 0.66, tone * 0.52], i * 4)
-    pixels.data[i * 4 + 3] *= tone > 60 ? 0.75 : 0
-  }
-  context.putImageData(pixels, 0, 0)
-  const target = canvas.getContext('2d')!
-  target.globalCompositeOperation = 'destination-over'
-  target.drawImage(skin!, 0, 0)
-  target.globalCompositeOperation = 'source-over'
 }

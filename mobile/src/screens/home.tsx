@@ -1,80 +1,123 @@
 import {View} from 'react-native'
 import {formatUnits, type WalletState} from '../core/wallet.ts'
-import {Art, Button, Card, Fact, Header, IconButton, Notice, Row, Screen, Text, type ArtName} from '../ui/parts.tsx'
-import {useApp, useNow, useOnline, useWallet, type Route} from './context.ts'
-import {ago, incomingStatus, outgoingStatus} from './words.ts'
+import {Creases} from '../ui/motion.tsx'
+import {Badge, Button, Notice, Row, Screen, Text} from '../ui/parts.tsx'
+import {color, radius} from '../ui/theme.ts'
+import {useApp, useNow, useOnline, useSync, useWallet, type Route} from './context.ts'
+import {ago, day, dayName, incomingStatus, outgoingStatus, time} from './words.ts'
 
-export function Home({syncing, syncError, onSync}: {syncing: boolean; syncError: string | null; onSync: () => void}) {
+export function Home() {
   const {phone, go} = useApp()
   const wallet = useWallet()
-  const online = useOnline()
   const now = useNow()
   const available = phone.wallet.available(now)
-  const pay = () => go(!available ? {name: 'reserve'} : phone.hasPalm ? {name: 'send'} : {name: 'enroll'})
+  const pending = phone.wallet.pendingIn()
+  const {reserve} = wallet
+  const open = reserve && !reserve.closed
+  const {busy} = useSync()
   return (
-    <Screen header={<Header right={<View style={{flexDirection: 'row'}}>
-      <IconButton name="ui/history" label="All activity" onPress={() => go({name: 'history'})}/>
-      <IconButton name="ui/person" label="My wallet" onPress={() => go({name: 'profile'})}/>
-    </View>}/>}>
-      <Card style={{marginTop: 16, paddingVertical: 16}}>
-        <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-          <View style={{flex: 1}}>
-            <Text kind="metadata" style={{fontSize: 15}}>Offline reserve</Text>
-            <View style={{flexDirection: 'row', alignItems: 'baseline', gap: 10}}>
-              <Text kind="balance" numberOfLines={1} style={{flexShrink: 1, fontSize: 46}}>{formatUnits(available)}</Text>
-              <Text kind="metadata" tone="copper">USDC</Text>
-            </View>
-          </View>
-          <Art name="brand/glass" width={76}/>
-        </View>
-        <Fact name="In your account" value={`${formatUnits(wallet.walletBalance ?? '0')} USDC`}/>
-        <Fact name="Pending in" value={`${formatUnits(phone.wallet.pendingIn())} USDC`}/>
-        <Fact name={online ? 'Last sync' : 'Offline · last sync'} value={syncing ? 'Syncing' : ago(wallet.syncedAtMs, now)}/>
-      </Card>
-      <View style={{flexDirection: 'row', gap: 10, marginTop: 16}}>
-        <Button label="Send" icon="ui/send" style={{flex: 1}} onPress={pay}/>
-        <Button label="Receive" icon="ui/receive" kind="quiet" style={{flex: 1}} onPress={() => go({name: 'receive'})}/>
+    <Screen tab header={
+      <View style={{paddingHorizontal: 20, paddingBottom: 10, minHeight: 56, flexDirection: 'row', alignItems: 'center'}}>
+        <Text kind="heading" style={{flex: 1}} numberOfLines={1}>Hi, {wallet.name}</Text>
+        <Connection/>
+      </View>}>
+      <View style={{backgroundColor: color.copper, borderRadius: radius.card, overflow: 'hidden', padding: 22, minHeight: 236}}>
+        <View style={{position: 'absolute', right: -52, top: -40}}><Creases size={230} tint={color.copperDeep} mood={busy ? 'loop' : 'rest'}/></View>
+        <Text tone="obsidian" weight="semibold">Ready to pay offline</Text>
+        <Text kind="balance" tone="obsidian" numberOfLines={1} style={{marginTop: 4}}>
+          {formatUnits(available)}<Text kind="heading" tone="obsidian"> USDC</Text>
+        </Text>
+        <Text kind="metadata" tone="obsidian">
+          {open ? `Works without signal until ${day(reserve.expiresAt)}` : 'Set some money aside while you have internet'}
+        </Text>
+        <View style={{flex: 1, minHeight: 20}}/>
+        <Button kind="dark" icon="ui/add" label="Set money aside" onPress={() => go({name: open && now >= reserve.expiresAt * 1000 ? 'reserve' : 'fund'})}/>
       </View>
-      <View style={{flexDirection: 'row', gap: 10, marginTop: 4}}>
-        <Button label="Reserve" kind="plain" style={{flex: 1}} onPress={() => go({name: 'reserve'})}/>
-        <Button label="Sync now" kind="plain" busy={syncing} disabled={!online} style={{flex: 1}} onPress={onSync}/>
+      <View style={{flexDirection: 'row', gap: 12, marginTop: 12}}>
+        <Button label="Send" icon="ui/send" kind="light" style={{flex: 1, minHeight: 66}}
+          onPress={() => go(!available ? {name: 'fund'} : phone.hasPalm ? {name: 'send'} : {name: 'enroll', then: 'send'})}/>
+        <Button label="Receive" icon="ui/receive" kind="light" style={{flex: 1, minHeight: 66}} onPress={() => go({name: 'receive'})}/>
       </View>
-      {syncError && online && <Notice>{syncError}</Notice>}
-      <Text kind="title" style={{fontSize: 21, marginTop: 16, marginBottom: 4}}>Activity</Text>
-      <Activity wallet={wallet} limit={4} go={go}/>
+      <SyncStrip now={now}/>
+      {pending > 0n && <View style={{backgroundColor: color.copperSoft, borderRadius: radius.row, marginTop: 12}}>
+        <Row left={<Badge icon="ui/pending"/>} title={`${formatUnits(pending)} USDC on its way`} detail="Settles by itself when you have internet"/>
+      </View>}
+      <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 28, marginBottom: 6}}>
+        <Text kind="heading" style={{flex: 1}}>Latest</Text>
+        {wallet.incoming.length + wallet.outgoing.length > 3 && <Button small kind="quiet" label="See all" onPress={() => go({name: 'activity'})}/>}
+      </View>
+      <Payments wallet={wallet} limit={3} now={now}/>
     </Screen>
   )
 }
 
-export function History() {
-  const {go} = useApp()
+function Connection() {
+  const online = useOnline()
   return (
-    <Screen header={<Header title="Activity" onBack={() => go({name: 'home'})}/>}>
-      <Activity wallet={useWallet()} go={go}/>
-    </Screen>
-  )
-}
-
-type Entry = {id: string; atMs: number; icon: ArtName; title: string; detail: string; end: string; route: Route}
-
-function Activity({wallet, limit, go}: {wallet: WalletState; limit?: number; go: (route: Route) => void}) {
-  const entries: Entry[] = [
-    ...wallet.incoming.map(payment => ({
-      id: payment.paymentId, atMs: payment.createdAtMs, title: payment.name, detail: incomingStatus[payment.status],
-      icon: payment.status === 'settled' ? 'ui/check' : payment.status === 'pending' ? 'ui/pending' : 'ui/failed',
-      end: `+${formatUnits(payment.amount)}`, route: {name: 'receipt', direction: 'in', id: payment.paymentId},
-    } as const)),
-    ...wallet.outgoing.map(payment => ({
-      id: payment.paymentId, atMs: payment.createdAtMs, title: payment.name, detail: outgoingStatus(payment),
-      icon: payment.settled ? 'ui/check' : payment.delivery === 'delivered' ? 'ui/pending' : 'ui/failed',
-      end: `-${formatUnits(payment.amount)}`, route: {name: 'receipt', direction: 'out', id: payment.paymentId},
-    } as const)),
-  ].sort((a, b) => b.atMs - a.atMs)
-  if (!entries.length) return (
-    <View style={{alignItems: 'center', paddingVertical: 12}}>
-      <Art name="illustrations/empty-history" width={140}/>
-      <Text kind="metadata" tone="muted" center>Your payments will appear here.</Text>
+    <View accessible accessibilityLabel={online ? 'This phone is online' : 'This phone is offline'}
+      style={{flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: color.surface, borderRadius: radius.pill, paddingHorizontal: 14, height: 36}}>
+      <View style={{width: 8, height: 8, borderRadius: 4, backgroundColor: online ? color.good : color.copper}}/>
+      <Text kind="metadata" weight="semibold">{online ? 'Online' : 'Offline'}</Text>
     </View>
   )
-  return entries.slice(0, limit).map(({id, route, atMs, ...row}) => <Row key={id} {...row} onPress={() => go(route)}/>)
+}
+
+function SyncStrip({now}: {now: number}) {
+  const {syncedAtMs} = useWallet()
+  const online = useOnline()
+  const {busy, error, now: sync} = useSync()
+  return (
+    <>
+      <View style={{flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: color.surface, borderRadius: radius.row, marginTop: 12, paddingVertical: 12, paddingLeft: 18, paddingRight: 12}}>
+        <View style={{flex: 1}}>
+          <Text weight="semibold" numberOfLines={1}>{busy ? 'Checking Stellar' : online ? 'Up to date' : 'Paying still works'}</Text>
+          <Text kind="metadata" tone="muted">Last synced: {ago(syncedAtMs, now)}</Text>
+        </View>
+        <Button small icon="ui/sync" label="Sync now" busy={busy} disabled={!online} onPress={sync}/>
+      </View>
+      {error && online && <Notice>{error}</Notice>}
+    </>
+  )
+}
+
+export type Way = 'all' | 'in' | 'out'
+type Entry = {id: string; atMs: number; name: string; amount: string; way: 'in' | 'out'; status: string; state: 'done' | 'waiting' | 'problem'; route: Route}
+
+export function entries(wallet: WalletState, way: Way = 'all'): Entry[] {
+  const incoming = way === 'out' ? [] : wallet.incoming.map((payment): Entry => ({
+    id: payment.paymentId, atMs: payment.createdAtMs, name: payment.name, amount: payment.amount, way: 'in',
+    status: incomingStatus[payment.status], state: payment.status === 'settled' ? 'done' : payment.status === 'pending' ? 'waiting' : 'problem',
+    route: {name: 'receipt', direction: 'in', id: payment.paymentId},
+  }))
+  const outgoing = way === 'in' ? [] : wallet.outgoing.map((payment): Entry => ({
+    id: payment.paymentId, atMs: payment.createdAtMs, name: payment.name, amount: payment.amount, way: 'out',
+    status: outgoingStatus(payment), state: payment.settled ? 'done' : payment.delivery === 'delivered' ? 'waiting' : 'problem',
+    route: {name: 'receipt', direction: 'out', id: payment.paymentId},
+  }))
+  return [...incoming, ...outgoing].sort((a, b) => b.atMs - a.atMs)
+}
+
+export function Payments({wallet, limit, way, now}: {wallet: WalletState; limit?: number; way?: Way; now: number}) {
+  const {go} = useApp()
+  const list = entries(wallet, way).slice(0, limit)
+  if (!list.length) return (
+    <View style={{backgroundColor: color.surface, borderRadius: radius.card, padding: 24, gap: 6}}>
+      <Text weight="semibold">No payments yet</Text>
+      <Text kind="metadata" tone="muted">Ask someone nearby to open Airclasp, then press Receive on one phone and Send on the other.</Text>
+    </View>
+  )
+  const days = [...new Set(list.map(entry => dayName(entry.atMs, now)))]
+  return days.map(name => (
+    <View key={name} style={{marginBottom: 14}}>
+      <Text kind="metadata" tone="muted" weight="semibold" style={{marginBottom: 8, marginLeft: 4}}>{name}</Text>
+      <View style={{backgroundColor: color.surface, borderRadius: radius.card, overflow: 'hidden', paddingVertical: 6}}>
+        {list.filter(entry => dayName(entry.atMs, now) === name).map(({id, way, state, name, status, amount, atMs, route}) => (
+          <Row key={id} title={name} detail={status} end={`${way === 'in' ? '+' : '-'}${formatUnits(amount)}`} endDetail={time(atMs)}
+            endTone={state === 'problem' ? 'muted' : way === 'in' ? 'good' : 'cream'} onPress={() => go(route)}
+            left={<Badge icon={state === 'problem' ? 'ui/failed' : way === 'in' ? 'ui/receive' : 'ui/send'}
+              tint={way === 'in' && state !== 'problem' ? color.good : color.copper} back={way === 'in' && state !== 'problem' ? color.goodSoft : color.copperSoft}/>}/>
+        ))}
+      </View>
+    </View>
+  ))
 }

@@ -1,17 +1,14 @@
-import {requireNativeModule} from 'expo'
 import {Camera} from 'expo-camera'
 import {useEffect, useRef, useState} from 'react'
-import {Platform, StyleSheet, View} from 'react-native'
+import {StyleSheet, View} from 'react-native'
 import {WebView} from 'react-native-webview'
 import type {ScannerProps} from '../screens/context.ts'
-import {Spinner} from '../ui/parts.tsx'
+import {Spinner} from '../ui/motion.tsx'
 import {color} from '../ui/theme.ts'
 import {hearScanner} from './scanner-messages.ts'
 
 /** The palm reader page, packed inside the app. It works with no internet. */
-const PAGE = Platform.OS === 'ios'
-  ? requireNativeModule<{scannerPage: string}>('AirclaspRadio').scannerPage
-  : 'file:///android_asset/scanner/index.html'
+const PAGE = 'file:///android_asset/scanner/index.html'
 /** An old web view or a stuck camera says nothing at all, so silence has to become an error. */
 const START_LIMIT_MS = 45_000
 
@@ -20,7 +17,6 @@ export function NativeScanner(props: ScannerProps) {
   const latest = useRef(props)
   latest.current = props
   useEffect(() => {
-    if (!PAGE) { latest.current.onError('failed'); return }
     void Camera.requestCameraPermissionsAsync().then(({granted}) =>
       granted ? setAllowed(true) : latest.current.onError('denied'), () => latest.current.onError('failed'))
   }, [])
@@ -34,11 +30,9 @@ export function NativeScanner(props: ScannerProps) {
   if (!allowed) return loader
   return (
     <View style={styles.page}><WebView
-      source={{uri: `${PAGE}#mode=${props.mode}&facing=user`}} style={styles.page}
+      source={{uri: `${PAGE}#mode=${props.mode}&facing=${props.facing}`}} style={styles.page}
       originWhitelist={['file://*']} onShouldStartLoadWithRequest={({url}) => url.split('#')[0] === PAGE}
-      allowFileAccess allowFileAccessFromFileURLs allowsInlineMediaPlayback
-      allowingReadAccessToURL={PAGE.slice(0, PAGE.lastIndexOf('/') + 1)}
-      onContentProcessDidTerminate={() => latest.current.onError('failed')}
+      allowFileAccess allowFileAccessFromFileURLs
       mediaPlaybackRequiresUserAction={false} mediaCapturePermissionGrantType="grant"
       onMessage={({nativeEvent}) => {
         setStarted(true)

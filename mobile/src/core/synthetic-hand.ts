@@ -1,5 +1,5 @@
-// A drawn hand for tests and for the browser demo's "Simulated hand". It goes through the
-// same palm code as a camera frame. The phone app never imports this file.
+// A drawn hand for tests, for the "Simulated hand" and for the small hand signs on screen. Its palm
+// goes through the same code as a camera frame, and a payment made with it is always labelled.
 import type {GrayImage, Point} from './palm.ts'
 
 export type View = {angle?: number; scale?: number; shiftX?: number; shiftY?: number; light?: number; noise?: number; seed?: number}

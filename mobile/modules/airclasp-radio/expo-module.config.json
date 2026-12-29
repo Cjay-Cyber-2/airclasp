@@ -1,16 +1,10 @@
 {
   "platforms": [
-    "android",
-    "apple"
+    "android"
   ],
   "android": {
     "modules": [
       "expo.modules.airclaspradio.AirclaspRadioModule"
-    ]
-  },
-  "apple": {
-    "modules": [
-      "AirclaspRadioModule"
     ]
   }
 }

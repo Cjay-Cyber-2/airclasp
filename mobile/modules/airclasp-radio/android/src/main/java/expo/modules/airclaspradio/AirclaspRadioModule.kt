@@ -1,8 +1,11 @@
 package expo.modules.airclaspradio
 
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import expo.modules.kotlin.Promise
@@ -16,6 +19,8 @@ internal val SERVICE: UUID = UUID.fromString("a17c1a50-5c1e-4b1d-9d6f-6f0a7c3e1b
 internal val TO_PAYEE: UUID = UUID.fromString("a17c1a51-5c1e-4b1d-9d6f-6f0a7c3e1b10")
 internal val TO_PAYER: UUID = UUID.fromString("a17c1a52-5c1e-4b1d-9d6f-6f0a7c3e1b10")
 internal val NOTIFY_SETTING: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+
+private const val TURN_ON = 4021
 
 internal class RadioException(message: String) : CodedException(message)
 
@@ -57,7 +62,11 @@ class AirclaspRadioModule : Module() {
     Name("AirclaspRadio")
     Events("onPeer", "onOpen", "onPacket", "onClose", "onProblem")
 
-    Function("isOn") { manager.adapter?.isEnabled == true }
+    // Android lets no app switch Bluetooth on by itself, so this shows its own one-tap question.
+    AsyncFunction("power") { promise: Promise -> run(promise, resolve = false) { power(promise) } }
+    OnActivityResult { _, result ->
+      if (result.requestCode == TURN_ON) answerPower(result.resultCode == Activity.RESULT_OK)
+    }
 
     AsyncFunction("listen") { name: String, suffix: String, promise: Promise ->
       run(promise) { payee.start(name, suffix) }
@@ -81,12 +90,28 @@ class AirclaspRadioModule : Module() {
     }
   }
 
+  private val asking = mutableListOf<Promise>()
+
+  private fun power(promise: Promise) {
+    val adapter = manager.adapter ?: throw RadioException("This phone has no Bluetooth")
+    if (adapter.isEnabled) return promise.resolve(true)
+    asking += promise
+    if (asking.size > 1) return
+    val activity = appContext.currentActivity ?: return answerPower(false)
+    activity.startActivityForResult(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), TURN_ON)
+  }
+
+  private fun answerPower(on: Boolean) {
+    asking.forEach { it.resolve(on) }
+    asking.clear()
+  }
+
   /** Bluetooth callbacks and app calls all land on one thread, so no state is shared across threads. */
-  private fun run(promise: Promise, action: () -> Any?) {
+  private fun run(promise: Promise, resolve: Boolean = true, action: () -> Any?) {
     main.post {
       try {
         val result = action()
-        promise.resolve(if (result is String) result else null)
+        if (resolve) promise.resolve(if (result is String) result else null)
       } catch (error: CodedException) {
         promise.reject(error)
       } catch (error: Exception) {

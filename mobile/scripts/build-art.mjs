@@ -5,10 +5,8 @@ import {fileURLToPath} from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const FILES = {
-  brand: ['mark', 'glass', 'airclasp-on-dark'],
-  ui: ['back', 'history', 'send', 'receive', 'person', 'pending', 'check', 'failed', 'wallet', 'sync', 'lock', 'close', 'scan', 'nearby'],
-  illustrations: ['authorize', 'empty-history', 'empty-nearby', 'empty-reserve', 'failed', 'pending', 'settled'],
-  motion: ['grab', 'loading', 'scan-guide'],
+  brand: ['mark', 'airclasp-on-dark'],
+  ui: ['add', 'back', 'bluetooth', 'check', 'copy', 'failed', 'flip', 'hand', 'help', 'history', 'home', 'lock', 'open', 'pending', 'person', 'receive', 'send', 'settings', 'sync', 'wallet'],
 }
 // The app animates these itself, because phones cannot play the animation tags inside SVG files.
 const still = svg => svg.replace(/<animate(Transform)?\b[^>]*\/>/g, '')

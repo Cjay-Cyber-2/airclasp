@@ -6,25 +6,36 @@ import type {Phone} from '../app/phone.ts'
 
 export type ScannerProps = {
   mode: ScanMode
+  /** `user` is the camera beside the screen. The one on the back usually has a light. */
+  facing: 'user' | 'environment'
   onHint: (hint: Hint, captured: number) => void
   onPalms: (palms: PalmCode[], simulated: boolean) => void
   onError: (reason: 'denied' | 'missing' | 'busy' | 'failed') => void
 }
 
+export type Tab = 'home' | 'activity' | 'wallet' | 'settings'
 export type Route =
-  | {name: 'profile'} | {name: 'home'} | {name: 'history'} | {name: 'reserve'} | {name: 'fund'} | {name: 'enroll'}
-  | {name: 'send'} | {name: 'receive'} | {name: 'receipt'; direction: 'in' | 'out'; id: string}
+  | {name: Tab} | {name: 'reserve' | 'fund' | 'topup' | 'send-online' | 'connect' | 'pin' | 'how'}
+  | {name: 'enroll'; then?: 'send'}
+  | {name: 'send' | 'receive'} | {name: 'receipt'; direction: 'in' | 'out'; id: string}
 
 export type AppContext = {
   phone: Phone
   Scanner: ComponentType<ScannerProps>
+  /** Opens a page on top. A tab starts again from there. */
   go(route: Route): void
+  back(): void
   openLink(url: string): void
 }
+export type SyncState = {busy: boolean; error: string | null; now(): void}
 
 const Context = createContext<AppContext | null>(null)
 export const AppProvider = Context.Provider
 export const useApp = () => useContext(Context)!
+
+const Sync = createContext<SyncState>({busy: false, error: null, now: () => {}})
+export const SyncProvider = Sync.Provider
+export const useSync = () => useContext(Sync)
 
 export function useWallet(): WalletState {
   const {wallet} = useApp().phone

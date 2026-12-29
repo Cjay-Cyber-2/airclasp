@@ -99,7 +99,6 @@ export class PayerSession extends Session<PayerState> {
   #amount: string | null = null
   #challenge: string | null = null
   #approvedUntilMs = 0
-  #grab: PalmCode | null = null
   #secrets: PayerSecrets | null = null
   #simulated = false
   #timer: ReturnType<typeof setTimeout> | null = null
@@ -144,7 +143,6 @@ export class PayerSession extends Session<PayerState> {
     if (this.state.step !== 'approved' || !this.#secrets) throw new Error('Not ready')
     if (!this.#stillApproved()) return false
     if (!matchesPalm(this.#secrets.template, palm)) return false
-    this.#grab = palm
     this.#simulated = simulated
     this.go({step: 'armed', request: this.state.request, retry: false})
     this.#send({type: 'armed'})
@@ -168,7 +166,6 @@ export class PayerSession extends Session<PayerState> {
   #forget() {
     this.#secrets?.deviceSecret.fill(0)
     this.#secrets = null
-    this.#grab = null
     this.#challenge = null
   }
 
@@ -234,8 +231,7 @@ export class PayerSession extends Session<PayerState> {
     if (!this.#stillApproved()) return
     const {template, deviceSecret} = this.#secrets!
     const fresh = incoming.challenge === this.#challenge
-    const matched = fresh && matchesPalm(template, incoming.palm) &&
-      matchesPalm({hand: this.#grab!.hand, samples: [this.#grab!.cells[0]]}, incoming.palm)
+    const matched = fresh && matchesPalm(template, incoming.palm)
     this.#send({type: 'hand', matched})
     if (!matched) {
       this.go({step: 'armed', request, retry: true})
@@ -263,7 +259,9 @@ export type PayeeState =
 export type PayeeTerms = {
   name: string
   account: string
-  accountSecret: Uint8Array
+  /** Signs requests on this phone. See `receiveProof` in request.ts. */
+  receiveSecret: Uint8Array
+  receiveProof: string
   amount: string
 }
 
@@ -283,13 +281,15 @@ export class PayeeSession extends Session<PayeeState> {
       requestId: toHex(env.random(16)),
       name: terms.name,
       to: terms.account,
+      receiveKey: toHex(ed25519.getPublicKey(terms.receiveSecret)),
+      receiveProof: terms.receiveProof,
       amount: terms.amount,
       asset: env.deployment.asset,
       contract: env.deployment.contract,
       networkPassphrase: env.deployment.networkPassphrase,
       sessionKey: toHex(this.#keys.publicKey),
       expiresAtMs: env.now() + REQUEST_LIFETIME_MS,
-    }, terms.accountSecret)
+    }, terms.receiveSecret)
     this.request = signed.request
     this.#signature = signed.signature
     link.onMessage(bytes => this.#receive(bytes))

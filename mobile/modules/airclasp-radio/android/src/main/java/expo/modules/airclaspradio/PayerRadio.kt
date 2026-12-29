@@ -93,9 +93,7 @@ internal class PayerRadio(
 
   private val scan = object : ScanCallback() {
     override fun onScanResult(type: Int, result: ScanResult) {
-      val label = result.scanRecord?.getManufacturerSpecificData(COMPANY)?.toString(Charsets.UTF_8)
-        ?: result.scanRecord?.deviceName?.takeIf { it.startsWith("AC") }?.drop(2)
-        ?: return
+      val label = result.scanRecord?.getManufacturerSpecificData(COMPANY)?.toString(Charsets.UTF_8) ?: return
       if (label.length <= SUFFIX_LENGTH) return
       main.post { events.peer(result.device.address, label.drop(SUFFIX_LENGTH), label.take(SUFFIX_LENGTH)) }
     }

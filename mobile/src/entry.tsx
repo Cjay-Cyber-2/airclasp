@@ -26,10 +26,6 @@ function App() {
     void phone.load().then(() => setLoaded(true), () => setFailed(true))
   }
   useEffect(open, [])
-  useEffect(() => {
-    // Optional on launch. Send and Receive will ask again if the radio is off.
-    void phone.platform.radio.prepare().catch(() => {})
-  }, [])
   return (
     <SafeAreaProvider>
       <StatusBar style="light"/>
