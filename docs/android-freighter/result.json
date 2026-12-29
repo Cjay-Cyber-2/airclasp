@@ -1,5 +1,12 @@
 {
-  "ranAt": "2026-12-29T11:55:48.603Z",
+  "ranAt": "2026-12-29T12:18:00.036Z",
   "wallet": "stand-in for the Freighter app",
-  "failed": "Error: Cjay: did not see /doesn’t support Stellar/. On screen: Connect a wallet | Your money stays in it until you set some aside for offline payments. You can change it later. | This internet connection cannot reach WalletConnect. Switch between Wi-Fi and mobile data, or turn on a VPN, then try again | Varial (Freighter), Opens the Varial app you already have | Varial (Freighter) | Opens the Varial app you already have | Another wallet, Pick from the wallet apps on this phone | Another wallet | Pick from the wallet apps on this phone | Airclasp wallet, A new test wallet on this phone, ready in seconds | Airclasp wallet | A new test wallet on this phone, ready in seconds | MetaMask | MetaMask | Phantom | Phantom"
+  "connected": true,
+  "setAside": true,
+  "asked": [
+    "connect",
+    "stellar_signMessage",
+    "stellar_signXDR",
+    "stellar_signXDR"
+  ]
 }
