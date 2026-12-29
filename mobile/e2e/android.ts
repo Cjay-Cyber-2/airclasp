@@ -122,7 +122,7 @@ class Emulator {
     await this.picture('wallet-blocked')
     await this.sh('settings put global private_dns_mode off')
     await wait(8000)
-    await this.press('Phantom')
+    await this.press('MetaMask')
     await this.find(/doesn’t support Stellar/)
     await this.picture('wallet-list')
     await this.press(/^Varial/)

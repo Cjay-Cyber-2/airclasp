@@ -101,7 +101,7 @@ export function ConnectWallet({onBack, onDone}: {onBack?: () => void; onDone: ()
     void task.run(() => phone.connect(next, setStep)).then(ok => { if (ok) onDone() })
   }
   return (
-    <Screen header={<Header onBack={onBack}/>}>
+    <Screen header={<Header onBack={onBack}/>} footer={refused && <Notice>{refused}</Notice>}>
       <Text kind="title" style={{marginTop: 12}}>Connect a wallet</Text>
       <Text tone="muted" style={{marginTop: 8}}>Your money stays in it until you set some aside for offline payments. You can change it later.</Text>
       {task.error ? <Notice>{task.error}</Notice> : !online && <Notice>Connecting a wallet needs the internet.</Notice>}
@@ -116,8 +116,7 @@ export function ConnectWallet({onBack, onDone}: {onBack?: () => void; onDone: ()
         <View style={{backgroundColor: color.surface, borderRadius: radius.card, overflow: 'hidden', paddingVertical: 6}}>
           {NOT_YET.map(({title, picture, reason}) => (
             <View key={title}>
-              <Row left={<Badge picture={picture} size={44} back={color.raised}/>} title={title} onPress={() => setRefused(refused === title ? null : title)}/>
-              {refused === title && <Text kind="metadata" tone="copper" announce style={{paddingHorizontal: 16, paddingBottom: 14}}>{reason}</Text>}
+              <Row left={<Badge picture={picture} size={44} back={color.raised}/>} title={title} onPress={() => setRefused(refused === reason ? null : reason)}/>
             </View>
           ))}
         </View>
