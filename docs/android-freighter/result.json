@@ -1,0 +1,12 @@
+{
+  "ranAt": "2026-12-29T10:37:35.091Z",
+  "wallet": "stand-in for the Freighter app",
+  "connected": true,
+  "setAside": true,
+  "asked": [
+    "connect",
+    "stellar_signMessage",
+    "stellar_signXDR",
+    "stellar_signXDR"
+  ]
+}
