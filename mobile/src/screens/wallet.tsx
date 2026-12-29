@@ -93,7 +93,8 @@ export function ConnectWallet({onBack, onDone}: {onBack?: () => void; onDone: ()
       <View style={{gap: 12, marginTop: 28}}>
         {WALLETS.map(({kind: which, title, detail}) => (
           <View key={which} style={{backgroundColor: color.surface, borderRadius: radius.card, overflow: 'hidden', paddingVertical: 6}}>
-            <Row left={<WalletLogo kind={which} size={52}/>} title={title} detail={detail} chevron
+            <Row left={<WalletLogo kind={which} size={52}/>} title={title} chevron
+              detail={which === 'freighter' && 'unavailable' in phone.platform.freighter ? 'Now called Varial. Not ready in this phone build yet' : detail}
               end={account && kind === which ? 'In use' : undefined} endTone="copper" onPress={() => connect(which)}/>
           </View>
         ))}

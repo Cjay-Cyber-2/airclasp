@@ -76,7 +76,7 @@ function TabBar({now, onPick}: {now: Tab; onPick: (tab: Tab) => void}) {
       {TABS.map(([name, label, icon]) => (
         <Pressable key={name} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{selected: name === now}}
           onPress={() => onPick(name)} style={{flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 4}}>
-          <View style={{width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: name === now ? color.copper : 'transparent'}}>
+          <View style={{width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: name === now ? color.copper : color.obsidian}}>
             <Art name={icon} width={22} tint={name === now ? color.obsidian : color.muted}/>
           </View>
           <Text kind="metadata" weight="semibold" tone={name === now ? 'cream' : 'muted'} style={{fontSize: 12, lineHeight: 15}}>{label}</Text>

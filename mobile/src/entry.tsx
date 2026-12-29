@@ -1,5 +1,4 @@
 import {registerRootComponent} from 'expo'
-import {StatusBar} from 'expo-status-bar'
 import {useEffect, useState} from 'react'
 import {Linking} from 'react-native'
 import {SafeAreaProvider} from 'react-native-safe-area-context'
@@ -11,6 +10,7 @@ import {TestScanner} from './demo/test-scanner.tsx'
 import deployment from './deployment.json'
 import {fonts, useFonts} from './ui/fonts.ts'
 import {Opening} from './ui/parts.tsx'
+import {PhoneBars} from './ui/phone-bars.tsx'
 
 // Only the build for emulators, which have no hand to show, offers the drawn one.
 const Scanner = process.env.EXPO_PUBLIC_DRAWN_HAND === '1' ? TestScanner : NativeScanner
@@ -28,7 +28,7 @@ function App() {
   useEffect(open, [])
   return (
     <SafeAreaProvider>
-      <StatusBar style="light"/>
+      <PhoneBars icons="light"/>
       {loaded && (fontsReady || fontsFailed)
         ? <PhoneApp phone={phone} Scanner={Scanner} openLink={openLink}/>
         : <Opening retry={failed ? open : undefined}/>}

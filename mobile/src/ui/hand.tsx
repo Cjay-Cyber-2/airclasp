@@ -8,13 +8,15 @@ import {color} from './theme.ts'
 const SIZE = {width: 480, height: 640}
 const FINGERS = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]]
 const PALM = [0, 1, 2, 5, 9, 13, 17]
+// A fist covers the thumb side of the palm, so nothing may show past the thumb.
+const FIST_PALM = [0, 1, 5, 9, 13, 17]
 
 /** A plain filled hand from the reader's 21 points. No lines, no joints. */
 export function HandShape({points, tint = color.cream, shade = color.obsidian}: {points: Point[]; tint?: string; shade?: string}) {
   const width = Math.hypot(points[5].x - points[17].x, points[5].y - points[17].y)
   const at = (indexes: number[]) => indexes.map(i => `${points[i].x},${points[i].y}`).join(' ')
   const folded = Math.hypot(points[12].x - points[0].x, points[12].y - points[0].y) < Math.hypot(points[9].x - points[0].x, points[9].y - points[0].y) * 1.25
-  const palm = <Path d={`M${at(PALM).replaceAll(' ', 'L')}Z`} fill={tint} stroke={tint} strokeWidth={width * 0.34} strokeLinejoin="round"/>
+  const palm = <Path d={`M${at(folded ? FIST_PALM : PALM).replaceAll(' ', 'L')}Z`} fill={tint} stroke={tint} strokeWidth={width * (folded ? 0.24 : 0.34)} strokeLinejoin="round"/>
   const stroke = (indexes: number[], thick: number, paint: string, key: string) =>
     <Polyline key={key} points={at(indexes)} fill="none" stroke={paint} strokeLinecap="round" strokeLinejoin="round" strokeWidth={width * thick}/>
   if (!folded) return <>{palm}{FINGERS.map((finger, i) => stroke(finger, i === 0 ? 0.3 : i === 4 ? 0.23 : 0.27, tint, String(i)))}</>

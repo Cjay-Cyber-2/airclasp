@@ -61,7 +61,7 @@ function Stage({title, detail, done, last}: {title: string; detail: string; done
   return (
     <View style={{flexDirection: 'row', gap: 14}}>
       <View style={{alignItems: 'center'}}>
-        <View style={{width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? color.copper : 'transparent', borderWidth: done ? 0 : 2, borderColor: color.muted}}>
+        <View style={{width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? color.copper : color.surface, borderWidth: done ? 0 : 2, borderColor: color.muted}}>
           {done && <Art name="ui/check" width={18} tint={color.obsidian}/>}
         </View>
         {!last && <View style={{width: 2, flex: 1, minHeight: 18, backgroundColor: done ? color.copper : color.raised}}/>}

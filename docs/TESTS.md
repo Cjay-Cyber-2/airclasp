@@ -20,6 +20,8 @@ Record device models, OS, build, timestamps and outcomes without biometric data.
 Measure false accepts, false rejects, spoof acceptance and time across consenting users, lighting and cameras. Record sample size. A successful demo cannot certify biometric accuracy.
 
 # Results · 28 December 2026
+These are for the first version. The app has changed since: see [version 0.2](#29-december-2026--version-02).
+
 "Browser" is the two-phone page. "Emulator" is two Android 14 emulators with a shared virtual Bluetooth radio. "Code" is an automated test of the same code the app runs. **No row has been tried on real phones or with a live person yet.**
 
 | Exercise | Result | Where |
@@ -41,7 +43,7 @@ Measure false accepts, false rejects, spoof acceptance and time across consentin
 | Take money back after the wait | Paid | Code, testnet, on a copy of the contract with a 5-second wait |
 | Find, connect and pay over Bluetooth with Wi-Fi and mobile data off | Pass, transaction [`fa9832c1…`](https://stellar.expert/explorer/testnet/tx/fa9832c1f1cfbfd5c8fda8c9b39ceb2a5574428bb44111c942747ed4adb14cbf) | Emulator, with a drawn hand |
 | Phone PIN asked before paying | Pass, one payment | Emulator |
-| Camera reader starts inside the app with no internet needed for its files | Pass, it opened the camera and asked for a palm ([picture](android-camera/04-camera-reader.png)) | Emulator with Google's Android 14 image. The plain Android image cannot open a camera in any web page |
+| Camera reader starts inside the app with no internet needed for its files | Pass, it opened the camera and asked for a palm ([picture](android-camera/03-camera-reader.png), from the current app) | Emulator with Google's Android 14 image. The plain Android image cannot open a camera in any web page |
 | Camera finds an open hand | 125 of 125 sample photos | Google's sample photos, not a live person |
 | Camera finds a fist | 20 of 24 sample photos | Same |
 | Whole palm teaching from a camera feed | Pass | Chrome, with a video made from still photos |
@@ -63,3 +65,36 @@ The browser test used two app instances, drawn hands and a simulated encrypted l
 TypeScript passed. All 50 automated checks passed, including sender-only redemption, missing acknowledgments, a second hand, a paused camera and maximum Freighter swap cost. Android and iOS project generation, module discovery and JavaScript exports passed. The Swift source was syntax parsed on Linux. This does not compile CoreBluetooth or verify WKWebView capture. The Freighter route rendered and the transaction builder was tested locally. Extension signing and physical camera accuracy still require device testing.
 
 The separate [contract run](testnet-run.json) used disposable accounts, an in-memory link and synthetic palms. It settled two 15 USDC purchases and a 20 USDC purchase, rejected replay and conflicting redemption, recorded the conflict and tested a refund on the short-window contract.
+
+## 29 December 2026 · version 0.2
+The app after the changes listed in [STATUS.md](STATUS.md). "Emulator" is two Android 14 emulators with a shared virtual Bluetooth radio, both with Wi-Fi and mobile data off while paying.
+
+| Exercise | Result | Where |
+|---|---|---|
+| Types, and 57 automated tests | Pass | Code |
+| Full payment on the new screens, then settled | Pass, transaction [`f8b37e58…`](https://stellar.expert/explorer/testnet/tx/f8b37e583b07f736c53abdce50decf341726a0ec243d21332ff01269a575be92), [pictures](browser-run) | Browser, testnet |
+| Wrong hand when closing, and another hand when opening | Refused, nothing sent | Browser, with drawn hands |
+| App PIN asked before every payment | Pass | Browser, emulator |
+| Three offline purchases, a copied phone, a repeated claim, early and late refunds | All as expected ([every transaction](testnet-run.json)) | Code, testnet |
+| Pay between two Freighter accounts, with Freighter never asked while offline | Pass, transaction [`9a3ad3ca…`](https://stellar.expert/explorer/testnet/tx/9a3ad3ca3b945a776cf5c2d0cdbd8db408a42935f11b0ea656b6b965bcb5e500), [pictures](freighter-run) | Browser, testnet, with a stand-in for the extension |
+| Bluetooth off: the app asks, one press on Allow turns it on | Pass ([picture](android-run/10-bluetooth-question.png)) | Emulator |
+| Camera palm reader starts inside the app and asks for a palm | Pass ([picture](android-camera/03-camera-reader.png)) | Emulator with Google's Android 14 image |
+| Find, connect and pay over Bluetooth, settles by itself when the internet returns | Pass, transaction [`e2660c8f…`](https://stellar.expert/explorer/testnet/tx/e2660c8fe5ce12bac475b20b861a2ac755aabec94df08af074b743cc9ea006cf), [pictures](android-run) | Emulator, with a drawn hand |
+
+### Palm check, on public research photos
+The photos were changed to look like bad phone pictures. 324 comparisons were of the same palm and 1,296 of different people's palms. The photos are not in this repository.
+
+| Condition | Same palm missed |
+|---|---|
+| Normal, blurred, shaky, far away, dark with a torch | 0 |
+| Badly tilted | 16.7% |
+
+No stranger was accepted. The check it replaced missed 23% of torch-lit palms and 95% of tilted ones on the same photos.
+
+### Failures found and fixed on the way
+- New wallets failed to open, because Stellar's library reports an error for an account that has never held USDC.
+- A Freighter account that had never held the test USDC could not be paid. Connecting now sets this up.
+- Without the Freighter extension, connecting waited for ever.
+- The older Freighter library dropped the account to sign with, so Freighter used whichever one was open.
+
+**Not tested:** the real Freighter extension and app, real phones, live hands, a photo held up to the camera, TalkBack, and Bluetooth being switched off halfway.

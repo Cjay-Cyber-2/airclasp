@@ -9,7 +9,7 @@ Airclasp lets two people pay each other with test USDC on Stellar when neither p
 
 **Testnet only.** No real money. This is a hackathon prototype, not a finished wallet.
 
-![Airclasp paying offline between two phones](docs/verification/06-ready-to-send.png)
+![Airclasp paying offline between two phones](docs/browser-run/07-in-your-hand.png)
 
 ## How to run
 You need [Node 22.18 or newer](https://nodejs.org) and a recent Chrome, Edge, Safari or Firefox. There are no keys, accounts or settings to fill in.
@@ -44,7 +44,7 @@ The wallet choice at the start can be changed later in **Settings**. With Freigh
 
 | Where | How | State |
 |---|---|---|
-| Computer | The Freighter extension in Chrome. In the demo press **Start over with new phones**, then **Get started** on one phone and pick Freighter | Written. Needs a run with a real extension |
+| Computer | The Freighter extension in Chrome. In the demo press **Start over with new phones**, then **Get started** on one phone and pick Freighter | Works on the test network with a [stand-in for the extension](docs/freighter-run) that answers the same messages. Not yet tried with the real one |
 | Android phone | The Freighter app, through WalletConnect | Written. Needs a free WalletConnect project ID in `mobile/src/walletconnect.json`, then a rebuild |
 
 You can also open [Fund a phone](http://localhost:4173/#fund) in the running demo and send test USDC from a Freighter extension to any phone's address.
@@ -55,6 +55,7 @@ You can also open [Fund a phone](http://localhost:4173/#fund) in the running dem
 | `cd contracts && cargo test` | The Stellar contract |
 | `cd mobile && npm install && npm test` | Payment rules, encryption, palm code, Bluetooth framing |
 | `cd mobile && npm run build:web && CHROME=/path/to/chrome node e2e/demo.ts --offline` | The whole demo in a browser with no internet |
+| `cd mobile && npm run build:web && CHROME=/path/to/chrome node e2e/freighter.ts` | A test network payment between two Freighter-style accounts |
 | `cd mobile && node scripts/testnet.ts` | A full set of real test network payments, including cheating attempts |
 
 ## On Stellar's test network
@@ -62,8 +63,9 @@ You can also open [Fund a phone](http://localhost:4173/#fund) in the running dem
 |---|---|
 | Reserve contract | [`CBNX6XE6WJD25MVGFMP5SZ5VUIU64TEAZRXVREZ47FGSHWGQB4TG7BID`](https://stellar.expert/explorer/testnet/contract/CBNX6XE6WJD25MVGFMP5SZ5VUIU64TEAZRXVREZ47FGSHWGQB4TG7BID) |
 | Test USDC issuer (ours, not Circle's) | `GBW7HZ6HQZGDDTVD67KJOPFAIE3LUUA7MNLEWE444HEXWY6YAQCGNGUU` |
-| An offline payment made on screen, then settled | [`e1f696d5…`](https://stellar.expert/explorer/testnet/tx/e1f696d5c34fd0263968bfb394ae619d1f493b950142347e0216fc8f21362f08) |
-| The same between two emulated Android phones, over Bluetooth | [`fa9832c1…`](https://stellar.expert/explorer/testnet/tx/fa9832c1f1cfbfd5c8fda8c9b39ceb2a5574428bb44111c942747ed4adb14cbf) |
+| An offline payment made on screen, then settled | [`f8b37e58…`](https://stellar.expert/explorer/testnet/tx/f8b37e583b07f736c53abdce50decf341726a0ec243d21332ff01269a575be92) |
+| The same between two Freighter-style accounts | [`9a3ad3ca…`](https://stellar.expert/explorer/testnet/tx/9a3ad3ca3b945a776cf5c2d0cdbd8db408a42935f11b0ea656b6b965bcb5e500) |
+| The same between two emulated Android phones, over Bluetooth | [`e2660c8f…`](https://stellar.expert/explorer/testnet/tx/e2660c8fe5ce12bac475b20b861a2ac755aabec94df08af074b743cc9ea006cf), [pictures](docs/android-run) |
 | A copied phone's second promise, caught and recorded | [`c72d34e1…`](https://stellar.expert/explorer/testnet/tx/c72d34e1876d1e0789fe25e8c5968b971ac68c03d524dceeaa667dba7415effc) |
 
 Every transaction from our test run is in [docs/testnet-run.json](docs/testnet-run.json).
@@ -95,7 +97,7 @@ Every transaction from our test run is in [docs/testnet-run.json](docs/testnet-r
 
 ### Not finished
 - **iPhone.** Not supported. The app is for Android, and the demo runs in any desktop browser.
-- **Real hands and real phones.** We paid between two emulated Android phones over their virtual Bluetooth, using the drawn hand. The rebuilt palm check has been measured on photos and still needs trying on two physical phones.
+- **Real hands and real phones.** We paid between two emulated Android phones over their virtual Bluetooth, using a drawn hand from a test build. The app you download only accepts the camera. The rebuilt palm check has been measured on photos and still needs trying on two physical phones.
 - **Freighter.** See the table above for what each connection still needs.
 - **USDC from other networks.** Airclasp pays only with test USDC that is already on Stellar. Money on another network has to be moved to Stellar first, online. That step is not in the app.
 - **Large scale.** Each phone downloads every open reserve. That is fine for a pilot, not for millions of people.

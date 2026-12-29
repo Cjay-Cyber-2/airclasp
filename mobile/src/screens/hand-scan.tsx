@@ -6,6 +6,7 @@ import type {Hint, ScanMode} from '../core/scan.ts'
 import {HandSign} from '../ui/hand.tsx'
 import {feel} from '../ui/haptics.ts'
 import {Button, IconButton, Text} from '../ui/parts.tsx'
+import {PhoneBars} from '../ui/phone-bars.tsx'
 import {color, radius} from '../ui/theme.ts'
 import {useApp, type ScannerProps} from './context.ts'
 import {hints, scanTitles} from './words.ts'
@@ -48,6 +49,7 @@ export function HandScan({mode, detail, onPalms, onCancel}: {
   }
   return (
     <View style={{flex: 1, backgroundColor: dark ? '#FFFFFF' : color.obsidian, paddingTop: inset.top + 10, paddingBottom: inset.bottom + 12, paddingHorizontal: 12}}>
+      {dark && <PhoneBars icons="dark"/>}
       <View style={{flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 8, paddingBottom: 12}}>
         <View style={{flex: 1}}>
           <Text kind="heading" tone={dark ? 'obsidian' : 'cream'}>{scanTitles[mode]}</Text>

@@ -23,7 +23,7 @@ function Pad({onKey, decimal}: {onKey: (key: Key) => void; decimal?: boolean}) {
         <View key={key} style={styles.cell}>
           <Pressable accessibilityRole="button" onPress={() => onKey(key)}
             accessibilityLabel={key === 'delete' ? 'Delete' : key === '.' ? 'Decimal point' : key}
-            style={({pressed}) => [styles.key, {backgroundColor: pressed ? color.raised : key === 'delete' || key === '.' ? 'transparent' : color.surface}]}>
+            style={({pressed}) => [styles.key, {backgroundColor: pressed ? color.raised : key === 'delete' || key === '.' ? color.obsidian : color.surface}]}>
             {key === 'delete' ? <SvgXml width={26} height={26} xml={DELETE}/>
               : <Text kind="title" style={{fontSize: 26, letterSpacing: 0}}>{key}</Text>}
           </Pressable>
@@ -51,7 +51,7 @@ export function PinPad({onPin, wrong}: {onPin: (pin: string) => void; wrong?: bo
       <View accessible accessibilityLabel={`${pin.length} of ${PIN_LENGTH} numbers typed`} style={styles.dots}>
         {Array.from({length: PIN_LENGTH}, (_, i) => (
           <View key={i} style={[styles.dot, {
-            backgroundColor: i < pin.length ? color.copper : 'transparent',
+            backgroundColor: i < pin.length ? color.copper : color.obsidian,
             borderColor: i < pin.length || wrong ? color.copper : color.muted,
           }]}/>
         ))}

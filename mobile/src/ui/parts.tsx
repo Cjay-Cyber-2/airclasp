@@ -7,6 +7,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {SvgXml} from 'react-native-svg'
 import {art} from './art.ts'
 import {Arrive, Creases, Spinner, type Mood} from './motion.tsx'
+import {PhoneBars} from './phone-bars.tsx'
 import {color, font, minTarget, radius, size} from './theme.ts'
 
 export type ArtName = keyof typeof art
@@ -109,6 +110,7 @@ export function Screen({header, children, footer, center, tab, back = color.obsi
   const inset = useSafeAreaInsets()
   return (
     <View style={{flex: 1, backgroundColor: back, paddingTop: inset.top + 10, paddingBottom: tab ? 0 : inset.bottom + 20}}>
+      {back !== color.obsidian && <PhoneBars icons="dark"/>}
       {header}
       <ScrollView style={{flex: 1}} contentContainerStyle={[styles.content, center && {alignItems: 'center'}]}
         keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
