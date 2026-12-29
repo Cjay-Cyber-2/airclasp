@@ -26,8 +26,10 @@ export interface Radio {
 
 /** A wallet the person already has. It keeps its own keys and asks its owner before signing. */
 export interface WalletApp {
-  /** Returns the account the owner chose to share. */
-  connect(): Promise<string>
+  /** Whether wallets other than Freighter can be asked too. */
+  anyWallet?: boolean
+  /** Returns the account the owner chose to share. `any` lets them pick from every wallet on the phone. */
+  connect(any?: boolean): Promise<string>
   /** Signs plain text the SEP-53 way. Returns hex. */
   signText(account: string, text: string): Promise<string>
   /** Signs a transaction. Takes and returns XDR text. */

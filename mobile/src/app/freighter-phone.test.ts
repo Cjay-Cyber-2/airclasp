@@ -1,15 +1,16 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {freighterPhone, type Link} from './freighter-phone.ts'
+import {explainSilence, freighterPhone, reachableRelay, type Link} from './freighter-phone.ts'
+import {walletWait} from './wallet-wait.ts'
 
 const ACCOUNT = 'GACCOUNT'
 function wallet(answer: (method: string) => Promise<unknown>) {
   const opened: string[] = []
   const asked: unknown[] = []
-  const sessions: {topic: string; expiry: number; namespaces: Record<string, {accounts: string[]}>}[] = []
+  const sessions: {topic: string; expiry: number; namespaces: Record<string, {accounts: string[]}>; peer: {metadata: {redirect: {native: string}}}}[] = []
   const link: Link = {
     connect: async () => ({uri: 'wc:abc@2?relay=x&key=y', approval: async () => {
-      const session = {topic: 't', expiry: Date.now() / 1000 + 60, namespaces: {stellar: {accounts: [`stellar:testnet:${ACCOUNT}`]}}}
+      const session = {topic: 't', expiry: Date.now() / 1000 + 60, namespaces: {stellar: {accounts: [`stellar:testnet:${ACCOUNT}`]}}, peer: {metadata: {redirect: {native: 'freighterwallet://'}}}}
       sessions.push(session)
       return session
     }}),
@@ -39,4 +40,39 @@ test('a refusal and a missing app are said plainly', async () => {
     connect: async () => ({uri: 'wc:a', approval: () => new Promise(() => {})}),
   }) as unknown as Link, open: async () => { throw new Error('No activity') }})
   await assert.rejects(none.connect(), /not on this phone/)
+})
+
+test('says why when WalletConnect cannot be reached, and lets the person stop', async () => {
+  const silent = {connect: () => new Promise(() => {})} as unknown as Link
+  const opened: string[] = []
+  const app = freighterPhone({start: async () => silent, open: async url => void opened.push(url), explain: async () => 'Blocked here', reachLimit: 20})
+  await assert.rejects(app.connect(), /Blocked here/)
+  const patient = freighterPhone({start: async () => silent, open: async () => {}})
+  const trying = patient.connect()
+  walletWait.get()!.cancel()
+  await assert.rejects(trying, /Stopped/)
+  assert.equal(walletWait.get(), null)
+  assert.deepEqual(opened, [])
+})
+
+test('any wallet can be asked, and its app can be opened again', async () => {
+  const {app, opened} = wallet(async () => ({}))
+  const stop = walletWait.subscribe(() => walletWait.get()?.again?.())
+  assert.equal(await app.connect(true), ACCOUNT)
+  stop()
+  assert.deepEqual(opened, ['wc:abc@2?relay=x&key=y', 'wc:abc@2?relay=x&key=y'])
+})
+
+test('uses the WalletConnect address that replies, and spots a wrong clock', async () => {
+  const at = Date.UTC(2026, 11, 29)
+  const replies = (blocked: RegExp) => async (url: string) => {
+    if (blocked.test(url)) throw new Error('blocked')
+    return {headers: {get: () => new Date(at).toUTCString()}}
+  }
+  assert.equal((await reachableRelay(replies(/never/)))?.host, 'relay.walletconnect.org')
+  assert.equal((await reachableRelay(replies(/org/)))?.host, 'relay.walletconnect.com')
+  assert.equal(await reachableRelay(replies(/./)), null)
+  assert.match(await explainSilence(replies(/./), at), /cannot reach WalletConnect/)
+  assert.match(await explainSilence(replies(/never/), at + 3_600_000), /clock is wrong/)
+  assert.match(await explainSilence(replies(/never/), at), /in time/)
 })

@@ -54,7 +54,7 @@ function useApproval() {
       check={pin => phone.checkPin(pin)} onDone={pin => { setAsking(null); asking.act(pin) }}/>,
   }
 }
-const useWaiting = () => useWallet().kind === 'freighter' ? 'Approve it in Freighter, then come back here' : 'This takes a few seconds on Stellar'
+const useWaiting = () => useWallet().kind !== 'airclasp' ? 'Approve it in your wallet, then come back here' : 'This takes a few seconds on Stellar'
 
 export function Reserve() {
   const {phone, go, back} = useApp()

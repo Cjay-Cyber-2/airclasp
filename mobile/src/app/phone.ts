@@ -85,18 +85,18 @@ export class Phone {
       this.wallet.connect('airclasp', helper.address, '')
     } else {
       const app = this.#walletApp()
-      say('Waiting for Freighter. Approve the connection there')
-      const account = await app.connect()
+      say('Your wallet should open now. Approve the connection there, then come back here')
+      const account = await app.connect(kind === 'other')
       say('Checking your account on Stellar')
       await Promise.all([this.chain.ensureAccount(account), this.chain.ensureAccount(helper.address)])
-      say('One more yes in Freighter, so this phone can receive for you')
+      say('One more yes in your wallet, so this phone can receive for you')
       const key = this.#phoneKey()
       const proof = await app.signText(account, receiveMessage(account, key))
-      if (!mayReceive(account, key, proof)) throw new Error('Freighter signed with a different account. Try again')
-      this.wallet.connect('freighter', account, proof)
+      if (!mayReceive(account, key, proof)) throw new Error('Your wallet signed with a different account. Try again')
+      this.wallet.connect(kind, account, proof)
       // Stellar turns away USDC sent to an account that never agreed to hold it, so settle that now.
       if ((await this.chain.holdings(account)).usdc === null) {
-        say('Last yes in Freighter: let your account hold test USDC, with some to start')
+        say('Last yes in your wallet: let your account hold test USDC, with some to start')
         await this.chain.getTestUsdc(this.#signer(), START_BALANCE)
       }
     }

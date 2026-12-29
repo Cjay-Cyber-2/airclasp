@@ -104,3 +104,9 @@ No stranger was accepted. The check it replaced missed 23% of torch-lit palms an
 **Seen, not fixed:** on the cream "Payment settled" screen the emulator kept Android's three buttons white, so they are hard to see. They still work.
 
 **Not tested:** the real Freighter extension and app, real phones, live hands, a photo held up to the camera, TalkBack, and Bluetooth being switched off halfway.
+
+## Real phone, December 29
+
+- **Failed:** on Cjay's phone, version 0.2.0 stayed on "Waiting for Freighter" and the Varial app never opened. The app waited for WalletConnect with no time limit and did not say so. The emulator checks missed it because their internet always reached WalletConnect.
+- **Changed:** the app tries both WalletConnect addresses, stops after a short wait, says why, and offers Cancel and Open my wallet again. The Android wallet check now starts with a phone that cannot find WalletConnect.
+- **Not yet known:** whether Cjay's phone connects to Varial with this change.

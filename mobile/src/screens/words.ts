@@ -36,7 +36,7 @@ export const incomingStatus: Record<Incoming['status'], string> = {
 export const outgoingStatus = (payment: Outgoing): string =>
   payment.settled ? 'Settled on Stellar' : payment.delivery === 'delivered' ? 'Handed over' : 'Not confirmed'
 
-export const walletName = {airclasp: 'Airclasp wallet', freighter: 'Freighter'} as const
+export const walletName = {airclasp: 'Airclasp wallet', freighter: 'Varial (Freighter)', other: 'Your own wallet'} as const
 
 export const hints: Record<Hint, string> = {
   'show-palm': 'Show your open palm',

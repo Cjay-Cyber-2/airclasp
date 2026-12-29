@@ -7,7 +7,7 @@ import {Linking, PermissionsAndroid, Platform as Device, type Permission} from '
 import {Buffer} from 'buffer'
 import walletconnect from '../walletconnect.json'
 import {BluetoothRadio, type RadioModule} from './bluetooth-radio.ts'
-import {freighterPhone, startWalletConnect} from './freighter-phone.ts'
+import {explainSilence, freighterPhone, startWalletConnect} from './freighter-phone.ts'
 import type {Platform, SecretName, SecretStore} from './platform.ts'
 
 /** Secure storage keeps small entries, so a palm template is saved in pieces. The count goes last. */
@@ -70,7 +70,7 @@ export function nativePlatform(): Platform {
       return () => void listeners.delete(handler)
     },
     freighter: walletconnect.projectId
-      ? freighterPhone({start: () => startWalletConnect(walletconnect.projectId), open: url => Linking.openURL(url)})
+      ? freighterPhone({start: () => startWalletConnect(walletconnect.projectId), open: url => Linking.openURL(url), explain: () => explainSilence()})
       : {unavailable: 'Connecting Freighter on a phone is not ready in this build. Use the Airclasp wallet for now'},
   }
 }

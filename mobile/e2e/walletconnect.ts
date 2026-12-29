@@ -1,7 +1,7 @@
 // Connects the phone app's Freighter code to a stand-in wallet over the real WalletConnect network, with our project ID.
 //   node e2e/walletconnect.ts
 import assert from 'node:assert/strict'
-import {freighterPhone, startWalletConnect} from '../src/app/freighter-phone.ts'
+import {freighterPhone, reachableRelay, startWalletConnect} from '../src/app/freighter-phone.ts'
 import {signText} from '../src/core/request.ts'
 import {toHex} from '../src/core/bytes.ts'
 import walletconnect from '../src/walletconnect.json' with {type: 'json'}
@@ -9,9 +9,11 @@ import {pairingIn, standInWallet} from './stand-in-wallet.ts'
 import {Account, BASE_FEE, Networks, Operation, TransactionBuilder} from '@stellar/stellar-sdk'
 
 const late = setTimeout(() => { console.error('No answer from WalletConnect in 90 seconds'); process.exit(1) }, 90_000)
+console.log('Reachable:', (await reachableRelay())?.host)
 const wallet = await standInWallet()
 const app = freighterPhone({
-  start: () => startWalletConnect(walletconnect.projectId),
+  // The wallet uses the first address and Airclasp the second, so this also proves the two can talk.
+  start: () => startWalletConnect(walletconnect.projectId, process.argv[2]),
   open: async link => { if (link.includes('?')) await wallet.pair(pairingIn(link)) },
 })
 const account = await app.connect()

@@ -50,7 +50,7 @@ export type Incoming = {
 }
 
 /** `airclasp` keeps the account's key on this phone. Any other wallet signs in its own app. */
-export type WalletKind = 'airclasp' | 'freighter'
+export type WalletKind = 'airclasp' | 'freighter' | 'other'
 
 export type WalletState = {
   version: 1

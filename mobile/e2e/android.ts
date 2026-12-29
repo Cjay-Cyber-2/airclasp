@@ -114,7 +114,18 @@ class Emulator {
   }
   async connectFreighter(wallet: Wallet) {
     await this.adb('install', '-r', process.env.STAND_IN!)
-    await this.press(/^Freighter/)
+    // A phone whose internet cannot find WalletConnect must be told so, not left waiting.
+    await this.sh('settings put global private_dns_specifier nowhere.invalid; settings put global private_dns_mode hostname')
+    await wait(5000)
+    await this.press(/^Varial/)
+    await this.find(/cannot reach WalletConnect/, 60_000)
+    await this.picture('wallet-blocked')
+    await this.sh('settings put global private_dns_mode off')
+    await wait(5000)
+    await this.press('Phantom')
+    await this.find(/doesn’t support Stellar/)
+    await this.picture('wallet-list')
+    await this.press(/^Varial/)
     // Connect, let this phone receive, then hold test USDC. Each one is a trip to the wallet and back.
     for (const asks of [1, 2, 3]) if (wallet.asked.length < asks) await this.#approveInFreighter(wallet, asks)
     await this.find('Teach it your palm', 180_000)
@@ -243,7 +254,7 @@ async function freighter(wallet: Wallet) {
   await payer.press('Use a drawn hand', 'Show the drawn hand')
   await payer.find('Ready to pay offline', 60_000)
   await payer.press('Wallet')
-  await payer.find('Freighter')
+  await payer.find('Varial (Freighter)')
   await payer.picture('wallet')
   await payer.press('Home', 'Set money aside')
   await payer.type('40')

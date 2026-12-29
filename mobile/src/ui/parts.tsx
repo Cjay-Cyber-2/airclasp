@@ -1,10 +1,11 @@
-import {useState, type ReactNode} from 'react'
+import {useState, useSyncExternalStore, type ReactNode} from 'react'
 import {
   Image, Platform, Pressable, ScrollView, StyleSheet, Text as NativeText, TextInput, View,
   type StyleProp, type TextStyle, type ViewStyle,
 } from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {SvgXml} from 'react-native-svg'
+import {walletWait} from '../app/wallet-wait.ts'
 import {art} from './art.ts'
 import {Arrive, Creases, Spinner, type Mood} from './motion.tsx'
 import {PhoneBars} from './phone-bars.tsx'
@@ -129,8 +130,15 @@ export function Moment({title, detail, amount, mood = 'loop', bold, children, fo
   title: string; detail?: string; amount?: string; mood?: Mood; bold?: boolean | 'cream'; children?: ReactNode; footer?: ReactNode
 }) {
   const tone: Tone = bold ? 'obsidian' : 'cream'
+  const asked = useSyncExternalStore(walletWait.subscribe, walletWait.get, walletWait.get)
+  const wait = mood === 'loop' && !bold ? asked : null
   return (
-    <Screen back={bold === 'cream' ? color.cream : bold ? color.copper : color.obsidian} footer={footer}>
+    <Screen back={bold === 'cream' ? color.cream : bold ? color.copper : color.obsidian} footer={wait ? (
+      <View style={{gap: 10}}>
+        {wait.again && <Button label="Open my wallet again" onPress={wait.again}/>}
+        <Button kind="quiet" label="Cancel" onPress={wait.cancel}/>
+      </View>
+    ) : footer}>
       <View style={{flexGrow: 1, minHeight: 240, justifyContent: 'center', alignItems: 'center', paddingVertical: 24}}>
         <Creases size={mood === 'loop' ? 132 : 164} mood={mood} label={mood === 'loop' ? title : undefined}
           tint={bold ? color.obsidian : mood === 'apart' ? color.muted : color.copper}/>
@@ -138,7 +146,7 @@ export function Moment({title, detail, amount, mood = 'loop', bold, children, fo
       <Arrive>
         {amount && <Text kind="balance" tone={tone} numberOfLines={1}>{amount}<Text kind="heading" tone={tone}> USDC</Text></Text>}
         <Text kind={amount ? 'heading' : 'title'} tone={tone} announce style={{marginTop: 6}}>{title}</Text>
-        {detail && <Text tone={bold ? 'obsidian' : 'muted'} style={{marginTop: 8}}>{detail}</Text>}
+        {(wait?.detail ?? detail) && <Text tone={bold ? 'obsidian' : 'muted'} style={{marginTop: 8}}>{wait?.detail ?? detail}</Text>}
         {children}
       </Arrive>
       <View style={{height: 12}}/>
