@@ -79,7 +79,7 @@ The app after the changes listed in [STATUS.md](STATUS.md). "Emulator" is two An
 | Pay between two Freighter accounts, with Freighter never asked while offline | Pass, transaction [`9a3ad3ca…`](https://stellar.expert/explorer/testnet/tx/9a3ad3ca3b945a776cf5c2d0cdbd8db408a42935f11b0ea656b6b965bcb5e500), [pictures](freighter-run) | Browser, testnet, with a stand-in for the extension |
 | Bluetooth off: the app asks, one press on Allow turns it on | Pass ([picture](android-run/10-bluetooth-question.png)) | Emulator |
 | Camera palm reader starts inside the app and asks for a palm | Pass ([picture](android-camera/03-camera-reader.png)) | Emulator with Google's Android 14 image |
-| Find, connect and pay over Bluetooth, settles by itself when the internet returns | Pass, transaction [`e2660c8f…`](https://stellar.expert/explorer/testnet/tx/e2660c8fe5ce12bac475b20b861a2ac755aabec94df08af074b743cc9ea006cf), [pictures](android-run) | Emulator, with a drawn hand |
+| Find, connect and pay over Bluetooth, settles by itself when the internet returns | Pass, transaction [`b6937d56…`](https://stellar.expert/explorer/testnet/tx/b6937d56c7519dcab93381d491dcb3df761a4d611cb09fc41fcc6626abacf20c), [pictures](android-run) | Emulator, with a drawn hand |
 
 ### Palm check, on public research photos
 The photos were changed to look like bad phone pictures. 324 comparisons were of the same palm and 1,296 of different people's palms. The photos are not in this repository.
@@ -96,5 +96,7 @@ No stranger was accepted. The check it replaced missed 23% of torch-lit palms an
 - A Freighter account that had never held the test USDC could not be paid. Connecting now sets this up.
 - Without the Freighter extension, connecting waited for ever.
 - The older Freighter library dropped the account to sign with, so Freighter used whichever one was open.
+
+**Seen, not fixed:** on the cream "Payment settled" screen the emulator kept Android's three buttons white, so they are hard to see. They still work.
 
 **Not tested:** the real Freighter extension and app, real phones, live hands, a photo held up to the camera, TalkBack, and Bluetooth being switched off halfway.

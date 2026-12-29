@@ -65,7 +65,7 @@ You can also open [Fund a phone](http://localhost:4173/#fund) in the running dem
 | Test USDC issuer (ours, not Circle's) | `GBW7HZ6HQZGDDTVD67KJOPFAIE3LUUA7MNLEWE444HEXWY6YAQCGNGUU` |
 | An offline payment made on screen, then settled | [`f8b37e58…`](https://stellar.expert/explorer/testnet/tx/f8b37e583b07f736c53abdce50decf341726a0ec243d21332ff01269a575be92) |
 | The same between two Freighter-style accounts | [`9a3ad3ca…`](https://stellar.expert/explorer/testnet/tx/9a3ad3ca3b945a776cf5c2d0cdbd8db408a42935f11b0ea656b6b965bcb5e500) |
-| The same between two emulated Android phones, over Bluetooth | [`e2660c8f…`](https://stellar.expert/explorer/testnet/tx/e2660c8fe5ce12bac475b20b861a2ac755aabec94df08af074b743cc9ea006cf), [pictures](docs/android-run) |
+| The same between two emulated Android phones, over Bluetooth | [`b6937d56…`](https://stellar.expert/explorer/testnet/tx/b6937d56c7519dcab93381d491dcb3df761a4d611cb09fc41fcc6626abacf20c), [pictures](docs/android-run) |
 | A copied phone's second promise, caught and recorded | [`c72d34e1…`](https://stellar.expert/explorer/testnet/tx/c72d34e1876d1e0789fe25e8c5968b971ac68c03d524dceeaa667dba7415effc) |
 
 Every transaction from our test run is in [docs/testnet-run.json](docs/testnet-run.json).
