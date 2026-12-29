@@ -124,12 +124,26 @@ export class Chain {
     return this.#submit(signer, [Operation.payment({destination: to, asset: this.asset, amount})], () => undefined)
   }
 
-  /** What the account holds, in atomic units. */
+  /** What the account holds, in atomic units. `usdc` is null until the account has agreed to hold USDC. */
+  async holdings(account: string): Promise<{usdc: string | null; xlm: string}> {
+    const accountId = Keypair.fromPublicKey(account).xdrAccountId()
+    // The SDK's own balance call answers "not found" for a lost connection too, so read the entries here.
+    const {entries} = await this.server.getLedgerEntries(
+      xdr.LedgerKey.account(new xdr.LedgerKeyAccount({accountId})),
+      xdr.LedgerKey.trustline(new xdr.LedgerKeyTrustLine({accountId, asset: this.asset.toTrustLineXdrObject()})),
+    )
+    let usdc: string | null = null
+    let xlm = '0'
+    for (const {val} of entries) {
+      if (val.type === 'trustline') usdc = val.value.balance.toString()
+      if (val.type === 'account') xlm = val.value.balance.toString()
+    }
+    return {usdc, xlm}
+  }
+
   async balance(account: string): Promise<{usdc: string; xlm: string}> {
-    const [usdc, xlm] = await Promise.all([
-      this.server.getAssetBalance(account, this.asset), this.server.getAssetBalance(account, Asset.native()),
-    ])
-    return {usdc: usdc.balanceEntry?.amount ?? '0', xlm: xlm.balanceEntry?.amount ?? '0'}
+    const {usdc, xlm} = await this.holdings(account)
+    return {usdc: usdc ?? '0', xlm}
   }
 
   async listReserves(): Promise<ReserveListing[]> {

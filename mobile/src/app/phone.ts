@@ -94,6 +94,11 @@ export class Phone {
       const proof = await app.signText(account, receiveMessage(account, key))
       if (!mayReceive(account, key, proof)) throw new Error('Freighter signed with a different account. Try again')
       this.wallet.connect('freighter', account, proof)
+      // Stellar turns away USDC sent to an account that never agreed to hold it, so settle that now.
+      if ((await this.chain.holdings(account)).usdc === null) {
+        say('Last yes in Freighter: let your account hold test USDC, with some to start')
+        await this.chain.getTestUsdc(this.#signer(), START_BALANCE)
+      }
     }
     await this.sync()
   }
@@ -110,6 +115,7 @@ export class Phone {
 
   async sendOnline(to: string, amount: string, pin: string | null): Promise<string> {
     this.#approve(pin)
+    if ((await this.chain.holdings(to)).usdc === null) throw new Error('That account cannot hold this test USDC yet, so nothing was sent')
     const {tx} = await this.chain.sendOnline(this.#signer(), to, amount)
     await this.sync().catch(() => {})
     return tx

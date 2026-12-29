@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react'
-import Svg, {Circle, Path, Polyline} from 'react-native-svg'
+import Svg, {Path, Polyline} from 'react-native-svg'
 import type {Point} from '../core/palm.ts'
 import {handPoints} from '../core/synthetic-hand.ts'
 import {useStill} from './motion.tsx'
@@ -14,19 +14,21 @@ export function HandShape({points, tint = color.cream, shade = color.obsidian}: 
   const width = Math.hypot(points[5].x - points[17].x, points[5].y - points[17].y)
   const at = (indexes: number[]) => indexes.map(i => `${points[i].x},${points[i].y}`).join(' ')
   const folded = Math.hypot(points[12].x - points[0].x, points[12].y - points[0].y) < Math.hypot(points[9].x - points[0].x, points[9].y - points[0].y) * 1.25
+  const palm = <Path d={`M${at(PALM).replaceAll(' ', 'L')}Z`} fill={tint} stroke={tint} strokeWidth={width * 0.34} strokeLinejoin="round"/>
+  const stroke = (indexes: number[], thick: number, paint: string, key: string) =>
+    <Polyline key={key} points={at(indexes)} fill="none" stroke={paint} strokeLinecap="round" strokeLinejoin="round" strokeWidth={width * thick}/>
+  if (!folded) return <>{palm}{FINGERS.map((finger, i) => stroke(finger, i === 0 ? 0.3 : i === 4 ? 0.23 : 0.27, tint, String(i)))}</>
+  // Folded fingers sit in front of the palm with a small gap round each, so a fist reads as a fist.
   return (
     <>
-      <Path d={`M${at(PALM).replaceAll(' ', 'L')}Z`} fill={tint} stroke={tint} strokeWidth={width * 0.34} strokeLinejoin="round"/>
-      {FINGERS.map((finger, i) => (
-        <Polyline key={i} points={at(finger)} fill="none" stroke={tint} strokeLinecap="round" strokeLinejoin="round"
-          strokeWidth={width * (i === 0 ? 0.3 : i === 4 ? 0.23 : 0.27)}/>
-      ))}
-      {folded && [8, 12, 16].map((tip, i) => {
-        // Small gaps between the folded fingers, so a fist reads as a fist.
-        const next = [12, 16, 20][i]
-        const [x, y] = [(points[tip].x + points[next].x) / 2, (points[tip].y + points[next].y) / 2]
-        return <Circle key={tip} cx={x} cy={y - width * 0.1} r={width * 0.035} fill={shade}/>
+      {palm}
+      {[4, 3, 2, 1].flatMap(i => {
+        const finger = FINGERS[i]
+        const thick = i === 4 ? 0.25 : 0.29
+        return [stroke(finger, thick + 0.09, shade, `gap${i}`), stroke(finger, thick, tint, `finger${i}`)]
       })}
+      {stroke(FINGERS[0].slice(1), 0.37, shade, 'gap0')}
+      {stroke(FINGERS[0], 0.28, tint, 'finger0')}
     </>
   )
 }
