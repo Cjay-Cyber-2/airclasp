@@ -13,6 +13,8 @@ Airclasp lets two people pay each other with test USDC on Stellar when neither p
 
 **Try it on Android:** [download the app](https://github.com/Cjay-Cyber-2/airclasp/releases/download/v0.2.0/airclasp.apk). Android only for now.
 
+**Don't want to install an app?** Try the short two-phone demo on your computer with one command, `npm run demo`. Both phones run side by side on one page, with a drawn hand or your own hand through your camera. The payments settle on Stellar's test network. The Bluetooth is simulated, and "no internet" is a switch on the page. [Steps below](#how-to-run).
+
 ![Airclasp paying offline between two phones](docs/browser-run/07-in-your-hand.png)
 
 ## How to run
@@ -32,6 +34,8 @@ Run it from the top folder. It installs, builds, and then prints `Airclasp is re
 6. Turn Ada's internet back on. The payment settles, and the receipt links to it on a public Stellar explorer.
 
 Try **A stranger's hand** as well. The payment is refused and nothing is sent.
+
+**Use your own hand:** pick **My camera** at the top and allow the camera. Press **Send** on Cjay's phone, and it learns your palm first with three quick looks. Then pay as above: close your hand at Cjay's phone, and open it at Ada's. The picture stays in the page.
 
 ### On Android phones
 [Download `airclasp.apk`](https://github.com/Cjay-Cyber-2/airclasp/releases/download/v0.2.0/airclasp.apk) from this repository's [Releases](https://github.com/Cjay-Cyber-2/airclasp/releases) page onto two phones with Android 8 or newer and open it. Android will ask you to allow the install, because the app is not in the Play Store. The phones need no screen lock, fingerprint or face set up.

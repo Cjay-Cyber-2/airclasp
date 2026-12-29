@@ -14,6 +14,7 @@ Cjay tried the app on real phones and asked for the changes below on 29 December
 - **Screens.** Home, Activity, Wallet and Settings, with Set aside, Add money, Send online, Receipt and How it works pages. The three-piece logo shows loading. No 3D art or glow.
 - **Android only.** The iPhone radio was removed.
 - **Public.** Cjay made this repository public on 29 December. The README links the demo video (two real phones), the launch film (a staged animation) and the direct app download. The hackathon entry has not been submitted yet.
+- **Computer demo with your own hand.** Until the evening of 29 December the demo's ready-made phones knew only the drawn palm, so **My camera** was always refused after **Set up both phones**. Picking My camera now makes Cjay's phone learn the real hand first. Tested with a video as the webcam, not yet by a person at a webcam.
 - A receiver with internet looks up a new reserve by itself, also in the middle of a payment. A receiver that has been offline since the reserve was opened cannot check it, so it refuses.
 
 ## Works, and seen working

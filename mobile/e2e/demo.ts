@@ -1,6 +1,9 @@
 // Drives the built browser edition the way a person would.
 //   node e2e/demo.ts            real Stellar test network, start to finish
 //   node e2e/demo.ts --offline  phones are given a made-up reserve, so no internet is used
+//   HAND_VIDEO=hand.y4m node e2e/demo.ts --offline --camera
+//                               also pays with "My camera". The video plays as the webcam and
+//                               loops: an open palm, then a fist. Never commit one.
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {mkdirSync, rmSync, writeFileSync} from 'node:fs'
@@ -11,13 +14,16 @@ import {toHex} from '../src/core/bytes.ts'
 import {sealPin} from '../src/core/pin.ts'
 
 const offline = process.argv.includes('--offline')
+const handVideo = process.argv.includes('--camera') ? process.env.HAND_VIDEO : undefined
+assert.ok(!process.argv.includes('--camera') || handVideo, 'Set HAND_VIDEO to a .y4m file')
 const shots = process.env.SHOTS ?? 'e2e/shots'
-const port = 4210
+const port = Number(process.env.PORT ?? 4210)
 rmSync(shots, {recursive: true, force: true})
 mkdirSync(shots, {recursive: true})
 const server = spawn(process.execPath, ['scripts/serve.mjs', 'dist'], {env: {...process.env, PORT: String(port)}, stdio: 'ignore'})
+const args = handVideo ? ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${handVideo}`] : []
 const browser = await chromium.launch(process.env.CHROME
-  ? {executablePath: process.env.CHROME, args: ['--no-sandbox']} : {channel: 'chrome'})
+  ? {executablePath: process.env.CHROME, args: ['--no-sandbox', ...args]} : {channel: 'chrome', args})
 const page = await browser.newPage({viewport: {width: 1100, height: 1180}})
 const problems: string[] = []
 page.on('pageerror', error => problems.push(error.message))
@@ -66,6 +72,53 @@ async function pay(amount: string) {
   await see(payee, 'Payment received')
   await page.waitForTimeout(400)
   await snap('received')
+}
+
+/** The same payment with a hand in front of the webcam. Nothing is pressed at the hand steps. */
+async function payByCamera() {
+  await page.getByRole('radio', {name: 'My camera'}).click()
+  await see(page, 'Your own hand works like it does in the app')
+  await press(payer, 'Send')
+  await see(payer, 'Teach it your palm')
+  await press(payer, 'Read my palm')
+  await see(payer, 'Learning your palm')
+  await payer.getByLabel('1 of 3 looks done').waitFor({timeout: 60_000})
+  await snap('camera-teach')
+  await see(payer, 'USDC ready to pay offline', 60_000)
+  await payer.getByRole('button', {name: 'Back'}).click()
+  await press(payee, 'Receive')
+  await type(payee, '3')
+  await press(payee, 'Ask for it')
+  await press(payer, 'Send')
+  await type(payer, '3')
+  await press(payer, 'Find them')
+  await payer.getByRole('button', {name: /^Ada, /}).click()
+  await press(payer, 'Continue')
+  await type(payer, PIN)
+  await see(payer, 'Now close your hand', 60_000)
+  await snap('camera-grab')
+  await see(payer, 'It’s in your hand', 60_000)
+  await see(payee, 'Now open your hand', 60_000)
+  await snap('camera-release')
+  await see(payer, 'Sent to Ada', 60_000)
+  await see(payee, 'Payment received')
+  await snap('camera-received')
+  await press(payer, 'Done')
+  await press(payee, 'Done')
+
+  // Cjay's phone now knows a real palm, so the drawn stranger is refused by that one too.
+  await page.getByRole('radio', {name: 'A stranger’s hand'}).click()
+  await meet('2')
+  await press(payer, 'Show it, then close it')
+  await see(payer, 'That palm didn’t match')
+  await press(payer, 'Cancel')
+  await press(payee, 'Close')
+  // Going back to the drawn hand teaches it again, and the payment works at once.
+  await page.getByRole('radio', {name: 'Drawn hand'}).click()
+  await see(payer, 'Ready to pay offline')
+  await pay('2')
+  await press(payer, 'Done')
+  await press(payee, 'Done')
 }
 
 async function seed() {
@@ -184,6 +237,8 @@ try {
   assert.ok(await payer.getByRole('button', {name: 'Find them'}).isDisabled())
   await payer.getByRole('button', {name: 'Back'}).click()
   await see(payer, '85.00')
+
+  if (handVideo) await payByCamera()
 
   if (!offline) {
     await internet('Ada’s phone')

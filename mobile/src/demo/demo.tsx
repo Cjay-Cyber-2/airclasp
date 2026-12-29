@@ -7,7 +7,7 @@ import {plain, type ScannerProps} from '../screens/context.ts'
 import {MotionSetting} from '../ui/motion.tsx'
 import {Art, Button, Notice, Opening, Text} from '../ui/parts.tsx'
 import {color, minTarget, radius} from '../ui/theme.ts'
-import {DEMO_PIN, forgetBoth, makePhones, setUpBoth, type DemoPhone} from './browser-phone.ts'
+import {changeHand, DEMO_PIN, forgetBoth, makePhones, setUpBoth, usesOwnHand, type DemoPhone} from './browser-phone.ts'
 import {CameraHand} from './camera-hand.tsx'
 import {OWNER, STRANGER} from './drawn-frames.ts'
 import {DrawnHand} from './hands.tsx'
@@ -26,7 +26,9 @@ const openLink = (url: string) => void window.open(url, '_blank', 'noopener')
 export function Demo() {
   const phones = useMemo(() => makePhones(deployment), [])
   const [loaded, setLoaded] = useState(false)
-  const [hand, setHand] = useState<HandChoice>('owner')
+  const [hand, setHand] = useState<HandChoice>(() => usesOwnHand() ? 'camera' : 'owner')
+  /** Goes up when Cjay's phone changes whose palm it knows, so that phone starts again from Home. */
+  const [taught, setTaught] = useState(0)
   const [shown, setShown] = useState(0)
   const [progress, setProgress] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -42,7 +44,13 @@ export function Demo() {
   const setUp = () => {
     for (const {platform} of phones) platform.setOnline(true)
     setError(null)
-    setUpBoth(phones, OWNER, setProgress).catch((reason: unknown) => setError(plain(reason))).finally(() => setProgress(null))
+    setUpBoth(phones, setProgress).catch((reason: unknown) => setError(plain(reason))).finally(() => setProgress(null))
+  }
+  const pickHand = (next: HandChoice) => {
+    setHand(next)
+    // A stranger's hand is there to be refused, so it never changes the palm the phone knows.
+    if (next === 'stranger' || (next === 'camera') === usesOwnHand()) return
+    void changeHand(phones[0].phone, next === 'camera').then(() => setTaught(count => count + 1))
   }
   return (
     <MotionSetting>
@@ -55,14 +63,17 @@ export function Demo() {
           </Text>
           {(accounts < 2 || progress || error) && <Button label={progress ?? 'Set up both phones'} busy={!!progress} onPress={setUp}/>}
           {error && <Notice>{error}</Notice>}
-          <Choice label="Whose hand is used" options={HANDS} value={hand} onChange={setHand}/>
+          <Choice label="Whose hand is used" options={HANDS} value={hand} onChange={pickHand}/>
+          {hand === 'camera' && <Text kind="metadata" tone="muted">
+            Your own hand works like it does in the app. Press Send on Cjay’s phone and it learns your palm first, with three quick looks. Allow the camera when your browser asks. The picture never leaves this page.
+          </Text>}
           {narrow && <Choice label="Phone" options={{0: phones[0].title, 1: phones[1].title}} value={String(shown) as '0' | '1'}
             onChange={next => setShown(Number(next))}/>}
         </View>
         <View style={{flexDirection: 'row', gap: 32, justifyContent: 'center', alignSelf: 'stretch'}}>
           {phones.map((entry, index) => (
             <View key={entry.title} style={narrow && index !== shown ? {display: 'none'} : {width: narrow ? '100%' : 372, maxWidth: 420}}>
-              <DemoPhoneFrame {...entry} hand={hand} preparing={!!progress}/>
+              <DemoPhoneFrame key={index === 0 ? taught : 'payee'} {...entry} hand={hand} preparing={!!progress}/>
             </View>
           ))}
         </View>

@@ -4,7 +4,7 @@ import type {Platform} from '../app/platform.ts'
 import {SimulatedAir} from '../app/simulated-radio.ts'
 import {parseAmount} from '../airlock.ts'
 import type {Network} from '../chain/chain.ts'
-import {palmsFrom} from './drawn-frames.ts'
+import {OWNER, palmsFrom} from './drawn-frames.ts'
 
 /** Shown on the page, because the judge holds both phones. */
 export const DEMO_PIN = '1234'
@@ -61,7 +61,7 @@ export function makePhones(network: Network): [DemoPhone, DemoPhone] {
 }
 
 /** Runs the same calls the setup screens make, on the real test network. */
-export async function setUpBoth([payer, payee]: [DemoPhone, DemoPhone], person: number, say: (step: string) => void) {
+export async function setUpBoth([payer, payee]: [DemoPhone, DemoPhone], say: (step: string) => void) {
   say('Making two test wallets on Stellar')
   await Promise.all([[payer, 'Cjay'], [payee, 'Ada']].map(async ([entry, name]) => {
     const {phone} = entry as DemoPhone
@@ -70,12 +70,32 @@ export async function setUpBoth([payer, payee]: [DemoPhone, DemoPhone], person: 
     phone.wallet.setName(name as string)
     await phone.connect('airclasp')
   }))
-  say('Teaching Cjay’s phone the drawn palm')
-  if (!payer.phone.hasPalm) await payer.phone.enroll(palmsFrom('enroll', person))
+  if (!usesOwnHand() && !payer.phone.hasPalm) {
+    say('Teaching Cjay’s phone the drawn palm')
+    await payer.phone.enroll(palmsFrom('enroll', OWNER))
+  }
   say('Setting 100 test USDC aside on Cjay’s phone')
   if (!payer.phone.wallet.available(Date.now())) await payer.phone.addFunds(parseAmount('100').toString(), DEMO_PIN)
   say('Letting Ada’s phone copy the public list of reserves')
   await payee.phone.sync()
+}
+
+const OWN_HAND = 'airclasp:demo:own-hand'
+/** True when Cjay's phone should know the hand in front of this computer's camera, not the drawn one. */
+export const usesOwnHand = () => localStorage.getItem(OWN_HAND) !== null
+
+/**
+ * A phone knows one palm. Changing between the drawn hand and a real one forgets the old palm, or
+ * the new hand would always be refused. A real hand is taught on screen, on the first Send.
+ */
+export async function changeHand(payer: Phone, own: boolean) {
+  if (own) {
+    localStorage.setItem(OWN_HAND, 'yes')
+    await payer.forgetPalm()
+  } else {
+    localStorage.removeItem(OWN_HAND)
+    await payer.enroll(palmsFrom('enroll', OWNER))
+  }
 }
 
 export function forgetBoth() {

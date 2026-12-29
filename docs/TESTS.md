@@ -141,3 +141,15 @@ Photos of 600 palms, each taken on two days. The palm was saved from the first d
 | Owner, a whole payment (closing the hand, opening it, and both hands agreeing) | 11 of 600 refused, about 2% |
 
 Refused owners can try again. This is a test on photos taken with a steady camera, not on live people, and 0 in 9,000 does not mean it can never happen. The PIN is the real guard.
+
+### Computer demo with a real hand · 29 December, evening
+A fresh copy of this repository was started with `npm run demo`. It installed, built and opened. Then the whole demo was run in Chrome with a video of an open palm and a fist playing as the webcam. The video was made from still sample photos, with no live person, and is not in this repository.
+
+| Exercise | Result |
+|---|---|
+| **My camera** after the phones are already set up | Failed before this change: the phones knew only the drawn palm. Now Cjay's phone learns the real hand first |
+| Learn the palm, close the hand at Cjay's phone, open it at Ada's | Pass, 3 USDC received, nothing pressed at the hand steps |
+| Drawn stranger's hand against the palm learned by camera | Refused, nothing sent |
+| Back to **Drawn hand** | Learns it again, and the next payment passes |
+
+Not tested: a person at a real webcam. Run it with `HAND_VIDEO=hand.y4m CHROME=/path/to/chrome node e2e/demo.ts --offline --camera` from `mobile`.
