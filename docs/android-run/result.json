@@ -1,9 +1,10 @@
 {
-  "ranAt": "2026-12-29T12:40:46.996Z",
+  "ranAt": "2026-12-29T15:53:48.230Z",
   "bothOffline": true,
   "bluetoothTurnedOnByApp": true,
   "connectedOverBluetooth": true,
   "paidOffline": true,
   "settled": true,
-  "tx": "fcbef29c227517ce80a4f4bef2a503496f740f40768b2b159b4ef623152dd5fb"
+  "tx": "508b438fcf1c2282b8f8cb38f7ee1b2e3295604217a4649374f7c0d30dfe4a3c",
+  "failed": "Error: Ada: did not see Done. On screen: Back | Receive | 0 USDC | How much are they paying you? | An offline payment can still fail to settle. Take it from people you trust. | 1 | 1 | 2 | 2 | 3 | 3 | 4 | 4 | 5 | 5 | 6 | 6 | 7 | 7 | 8 | 8 | 9 | 9 | Decimal point | . | 0 | 0 | Delete | Ask for it | Ask for it"
 }
