@@ -109,4 +109,6 @@ No stranger was accepted. The check it replaced missed 23% of torch-lit palms an
 
 - **Failed:** on Cjay's phone, version 0.2.0 stayed on "Waiting for Freighter" and the Varial app never opened. The app waited for WalletConnect with no time limit and did not say so. The emulator checks missed it because their internet always reached WalletConnect.
 - **Changed:** the app tries both WalletConnect addresses, stops after a short wait, says why, and offers Cancel and Open my wallet again. The Android wallet check now starts with a phone that cannot find WalletConnect.
+- **Emulator, after the change:** in [run 52519828850](https://github.com/Cjay-Cyber-2/airclasp/actions/runs/52519828850) the wallet, offline payment and camera checks passed. The wallet check saw the blocked-internet message and the MetaMask message, then connected a stand-in wallet and set money aside.
+- **Unexplained:** in the run before it, with the same app file, the camera check failed because the emulator went back to its home screen while the reader was starting. The reason was not recorded. The check now records why Android closed the app if it happens again.
 - **Not yet known:** whether Cjay's phone connects to Varial with this change.
