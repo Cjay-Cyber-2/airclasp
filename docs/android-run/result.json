@@ -1,8 +1,9 @@
 {
-  "ranAt": "2026-12-28T19:27:25.537Z",
+  "ranAt": "2026-12-29T01:07:32.785Z",
   "bothOffline": true,
+  "bluetoothTurnedOnByApp": true,
   "connectedOverBluetooth": true,
   "paidOffline": true,
   "settled": true,
-  "tx": "fa9832c1f1cfbfd5c8fda8c9b39ceb2a5574428bb44111c942747ed4adb14cbf"
+  "tx": "e2660c8fe5ce12bac475b20b861a2ac755aabec94df08af074b743cc9ea006cf"
 }
