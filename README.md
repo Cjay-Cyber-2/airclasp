@@ -9,6 +9,10 @@ Airclasp lets two people pay each other with test USDC on Stellar when neither p
 
 **Testnet only.** No real money. This is a hackathon prototype, not a finished wallet.
 
+**Watch:** [the demo on two real Android phones](https://youtu.be/lw9Ne-NoY6U) and [the launch film](https://youtu.be/trNKxtJ7k1k), which is a staged animation.
+
+**Try it on Android:** [download the app](https://github.com/Cjay-Cyber-2/airclasp/releases/download/v0.2.0/airclasp.apk). Android only for now.
+
 ![Airclasp paying offline between two phones](docs/browser-run/07-in-your-hand.png)
 
 ## How to run
@@ -30,7 +34,7 @@ Run it from the top folder. It installs, builds, and then prints `Airclasp is re
 Try **A stranger's hand** as well. The payment is refused and nothing is sent.
 
 ### On Android phones
-Download `airclasp.apk` from this repository's [Releases](https://github.com/Cjay-Cyber-2/airclasp/releases) page onto two phones with Android 8 or newer and open it. Android will ask you to allow the install, because the app is not in the Play Store. The phones need no screen lock, fingerprint or face set up.
+[Download `airclasp.apk`](https://github.com/Cjay-Cyber-2/airclasp/releases/download/v0.2.0/airclasp.apk) from this repository's [Releases](https://github.com/Cjay-Cyber-2/airclasp/releases) page onto two phones with Android 8 or newer and open it. Android will ask you to allow the install, because the app is not in the Play Store. The phones need no screen lock, fingerprint or face set up.
 
 1. Online, on both phones: press **Get started**, type a name, choose a 4-digit PIN and pick a wallet. The built-in **Airclasp wallet** is ready in seconds with free test money.
 2. On the paying phone: press **Set money aside**, choose an amount and type your PIN. Then press **Send** and teach it your palm.
