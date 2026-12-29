@@ -1,6 +1,7 @@
 // Drives the Android test build on two emulators that share a virtual Bluetooth radio.
 // Everything is real except the hand, which is drawn: Bluetooth, secure storage, Stellar testnet.
 //   CHECK=camera uses one emulator and stops once the app's camera palm reader is looking for a hand.
+//   CHECK=freighter uses one emulator and connects a wallet through WalletConnect, with a stand-in for Freighter.
 //   APK=app.apk PAYER=emulator-5554 PAYEE=emulator-5556 node e2e/android.ts
 import assert from 'node:assert/strict'
 import {execFile} from 'node:child_process'
@@ -9,6 +10,7 @@ import {setTimeout as wait} from 'node:timers/promises'
 import {promisify} from 'node:util'
 import {rpc, scValToNative} from '@stellar/stellar-sdk'
 import deployment from '../src/deployment.json' with {type: 'json'}
+import {pairingIn, standInWallet} from './stand-in-wallet.ts'
 
 const run = promisify(execFile)
 const {APK, PAYER = 'emulator-5554', PAYEE = 'emulator-5556', SHOTS = 'e2e/shots', CHECK = 'pay'} = process.env
@@ -20,6 +22,7 @@ mkdirSync(SHOTS, {recursive: true})
 type Item = {text: string; label: string; enabled: boolean; kind: string; x: number; y: number}
 let shot = 0
 
+type Wallet = Awaited<ReturnType<typeof standInWallet>>
 class Emulator {
   readonly id: string
   readonly name: string
@@ -95,7 +98,30 @@ class Emulator {
     }
   }
 
-  async setUp() {
+  /** Android can only open a Freighter link when some app answers to it, so an empty one is installed. */
+  async #approveInFreighter(wallet: Wallet, asks: number) {
+    const end = Date.now() + 150_000
+    while (wallet.asked.length < asks || Date.now() - wallet.lastAsk < 3000) {
+      if (wallet.problem) throw wallet.problem
+      if (Date.now() > end) throw new Error(`Airclasp asked Freighter for ${wallet.asked.length} things, not ${asks}: ${wallet.asked}`)
+      if (!wallet.asked.length) {
+        const link = (await this.sh('dumpsys activity activities')).match(/freighterwallet:\/\/wc-redirect\?uri=[^\s}]+/)?.[0]
+        if (link) await wallet.pair(pairingIn(link)).catch(error => { if (!/already exists/i.test(String(error))) throw error })
+      }
+      await wait(1000)
+    }
+    await this.sh(`am start -n ${APP}/.MainActivity`)
+  }
+  async connectFreighter(wallet: Wallet) {
+    await this.adb('install', '-r', process.env.STAND_IN!)
+    await this.press(/^Freighter/)
+    // Connect, let this phone receive, then hold test USDC. Each one is a trip to the wallet and back.
+    for (const asks of [1, 2, 3]) if (wallet.asked.length < asks) await this.#approveInFreighter(wallet, asks)
+    await this.find('Teach it your palm', 180_000)
+  }
+  async approveInFreighter(wallet: Wallet) { await this.#approveInFreighter(wallet, wallet.asked.length + 1) }
+
+  async setUp(wallet?: Wallet) {
     await this.install()
     await this.find('Get started', 150_000)
     await this.picture(`${this.name}-welcome`)
@@ -112,6 +138,7 @@ class Emulator {
     await this.type(PIN)
     await this.find('Connect a wallet')
     await this.picture(`${this.name}-wallets`)
+    if (wallet) return this.connectFreighter(wallet)
     await this.press(/^Airclasp wallet/)
     await this.find('Teach it your palm', 180_000)
   }
@@ -211,8 +238,29 @@ async function pay() {
   console.log('Two Android phones paid over Bluetooth, offline, and it settled on Stellar.')
 }
 
+async function freighter(wallet: Wallet) {
+  result.connected = true
+  await payer.press('Use a drawn hand', 'Show the drawn hand')
+  await payer.find('Ready to pay offline', 60_000)
+  await payer.press('Wallet')
+  await payer.find('Freighter')
+  await payer.picture('wallet')
+  await payer.press('Home', 'Set money aside')
+  await payer.type('40')
+  const approval = payer.approveInFreighter(wallet)
+  await payer.press('Set aside')
+  await approval
+  await payer.find('Set aside. You can pay offline now', 120_000)
+  await payer.picture('set-aside')
+  result.setAside = true
+  result.asked = wallet.asked
+  console.log('The phone app connected a wallet through WalletConnect and set money aside with it.')
+}
+
 try {
-  await payer.setUp()
+  const wallet = CHECK === 'freighter' ? await standInWallet() : undefined
+  if (wallet) result.wallet = 'stand-in for the Freighter app'
+  await payer.setUp(wallet)
   if (CHECK === 'pay') await payee.setUp()
 
   await payer.press('Read my palm')
@@ -221,7 +269,8 @@ try {
     await payer.find(/^Show your open palm/, 90_000)
     result.cameraReaderStarted = true
     await payer.picture('camera-reader')
-  } else await pay()
+  } else if (wallet) await freighter(wallet)
+  else await pay()
 } catch (error) {
   result.failed = String(error)
   await Promise.all(phones.map(phone => phone.picture(`failure-${phone.name}`).catch(() => {})))
@@ -233,4 +282,5 @@ try {
     console.log(`--- ${phone.name}\n${log.split('\n').slice(-60).join('\n')}`)
   }
 }
-assert.ok(result.settled || result.cameraReaderStarted)
+assert.ok(result.settled || result.cameraReaderStarted || result.setAside)
+process.exit(0)

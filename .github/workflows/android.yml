@@ -50,6 +50,7 @@ jobs:
         include:
           - {check: pay, phones: 1 2, image: default, shots: docs/android-run}
           - {check: camera, phones: 1, image: google_apis, shots: docs/android-camera}
+          - {check: freighter, phones: 1, image: default, shots: docs/android-freighter}
     env: {SHOTS: '../${{ matrix.shots }}', CHECK: '${{ matrix.check }}'}
     steps:
       - uses: actions/checkout@v4
@@ -80,9 +81,12 @@ jobs:
           cat phone*.log | grep -iE "netsim|bluetooth|error" || true
       - run: npm ci --include=dev
         working-directory: mobile
+      - name: Make an empty app that answers to Freighter's link
+        if: matrix.check == 'freighter'
+        run: bash mobile/e2e/stand-in-app.sh "$RUNNER_TEMP/stand-in.apk"
       - run: node e2e/android.ts
         working-directory: mobile
-        env: {APK: ../airclasp-emulator-test.apk}
+        env: {APK: ../airclasp-emulator-test.apk, STAND_IN: '${{ runner.temp }}/stand-in.apk'}
       - name: Save the pictures and the result
         if: always()
         run: |
