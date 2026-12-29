@@ -95,7 +95,7 @@ function SyncStrip({now}: {now: number}) {
     <>
       <View style={{flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: color.surface, borderRadius: radius.row, marginTop: 12, paddingVertical: 12, paddingLeft: 18, paddingRight: 12}}>
         <View style={{flex: 1}}>
-          <Text weight="semibold" numberOfLines={1}>{busy ? 'Checking Stellar' : online ? 'Up to date' : 'Paying still works'}</Text>
+          <Text weight="semibold">{busy ? 'Checking Stellar' : online ? 'Up to date' : 'Paying still works'}</Text>
           <Text kind="metadata" tone="muted">Last synced: {ago(syncedAtMs, now)}</Text>
         </View>
         <Button small icon="ui/sync" label="Sync now" busy={busy} disabled={!online} onPress={sync}/>

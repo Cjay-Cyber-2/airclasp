@@ -196,7 +196,7 @@ export function Row({left, title, detail, end, endDetail, endTone = 'cream', onP
     <>
       {left}
       <View style={{flex: 1}}>
-        <Text weight="semibold" numberOfLines={1}>{title}</Text>
+        <Text weight="semibold" numberOfLines={2}>{title}</Text>
         {detail && <Text kind="metadata" tone="muted">{detail}</Text>}
       </View>
       {(end || endDetail) && <View style={{alignItems: 'flex-end', maxWidth: '48%'}}>
