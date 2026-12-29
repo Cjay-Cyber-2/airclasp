@@ -2,7 +2,7 @@
 Cjay wants nearby customers and merchants in unreliable network conditions to exchange a signed payment offline in under seven seconds from recipient selection through durable receipt. Measure setup, discovery and settlement separately. Include human authorization time in the seven seconds. This is a target, not a measured result.
 
 ## Current scope
-The native build creates a Testnet account. The optional Freighter browser page funds that account using the public address and a Testnet-only payment. Authenticated cross-device pairing and direct signing from mobile wallets remain future work. See STATUS.md for the difference between requirements and tested behavior.
+The Android app creates a Testnet account or connects a Freighter account. Setup asks for a PIN that approves every payment, in place of the phone's own lock. iPhone is out of scope for now. See STATUS.md for the difference between requirements and tested behavior.
 
 ## First use, online
 1. Explain provisional acceptance, privacy and reconnection. Set up a Stellar testnet account connection. Support Varial (formerly Freighter) mobile via WalletConnect after testing signing and return links. Extension users need a companion browser page with a short-lived authenticated pairing request and same-account confirmation on both screens. Never ask for a seed phrase.
@@ -10,7 +10,7 @@ The native build creates a Testnet account. The optional Freighter browser page 
 3. Customer with 200 USDC approves moving 100 to a general Soroban reserve. Wait for ledger confirmation. Any Airclasp recipient can be chosen later. Keep wallet funds and pending receipts out of available offline funds. Show last sync time. Recipient prepares an eligible Stellar account online. Cache verified reserve evidence and keys before offline use.
 
 ## Checkout
-1. Check Bluetooth on entry. If off, offer Android system enable prompt or iOS alert with settings guidance. Allow dismissal and wallet/history access. Advertise only during Receive. Internet and Wi-Fi can be off.
+1. Check Bluetooth on entry. If off, offer Android system enable prompt . Allow dismissal and wallet/history access. Advertise only during Receive. Internet and Wi-Fi can be off.
 2. Ada enters 15 USDC and opens Receive. Start a fresh request and scanner. Sender enters 15. Show matching nearby requests, including distinct account suffixes for identical names. Never auto-select by price or proximity. Hide amounts from public advertisements.
 3. Sender selects Ada. Airlock checks exact units and asset issuer, signed request and recipient identity, local reserve after all commitments, expiry and device readiness. Refuse stale, unsupported or unverifiable inputs. Display amount and account. Require device approval bound to these terms before arming the gesture.
 4. Sender presents open enrolled palm. After successful capture, closing that palm into a camera-facing fist arms the payment. Show “Ready to send to Ada”. No payment has left the phone. Cancel or time out safely before signing.

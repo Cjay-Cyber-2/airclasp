@@ -1,4 +1,4 @@
-import {getNetworkDetails, requestAccess, signMessage, signTransaction} from '@stellar/freighter-api'
+import {getNetworkDetails, isConnected, requestAccess, signMessage, signTransaction} from '@stellar/freighter-api'
 import {Networks} from '@stellar/stellar-sdk'
 import {toHex} from '../core/bytes.ts'
 import type {WalletApp} from './platform.ts'
@@ -16,6 +16,8 @@ async function onTestnet() {
 /** Freighter in the Chrome extension, for the browser edition. */
 export const freighterExtension: WalletApp = {
   async connect() {
+    // Without the extension the next call would wait for ever.
+    if (!(await isConnected()).isConnected) throw new Error('Freighter is not in this browser. Add the extension from freighter.app, then try again')
     const {address, error} = await requestAccess()
     if (error || !address) throw refused(error, 'Freighter did not answer. Install or unlock the extension, then try again')
     await onTestnet()

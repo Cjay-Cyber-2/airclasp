@@ -3,7 +3,7 @@
 # Airclasp
 **Money in your hands.**
 
-Airclasp lets two people pay each other with test USDC on Stellar when neither phone has internet. You set money aside while online. Later you close your hand to "hold" a payment and open it over the other person's phone to let it go. The phones talk over Bluetooth, and the payment settles on Stellar when either phone is back online.
+Airclasp lets two people pay each other with test USDC on Stellar when neither phone has internet. You set money aside while online. Later you close your hand to "hold" a payment and open it over the other person's phone to let it go. The phones talk over Bluetooth, and the payment settles on Stellar when a phone is back online.
 
 **Who it is for:** market sellers, riders, event stalls and anyone else who gets paid where the network drops.
 
@@ -22,32 +22,32 @@ Run it from the top folder. It installs, builds, and then prints `Airclasp is re
 
 1. Press **Set up both phones**. This makes two new accounts on Stellar's test network and locks 100 test USDC in the contract. It takes a minute or so.
 2. Turn off **internet** under both phones.
-3. On Ada's phone press **Receive**, type 15, press **Request**.
-4. On Cjay's phone press **Send**, type 15, press **Find recipient**, pick Ada, press **Authorize**.
-5. Follow the hand steps on each phone. The money moves with both phones offline.
-6. Turn Ada's internet back on. The payment settles, and **View transaction** opens it on a public Stellar explorer.
+3. On Ada's phone press **Receive**, type 15, press **Ask for it**.
+4. On Cjay's phone press **Send**, type 15, press **Find them**, pick Ada, press **Continue** and type the PIN **1234**.
+5. Follow the hand steps on each phone. The payment moves with both phones offline.
+6. Turn Ada's internet back on. The payment settles, and the receipt links to it on a public Stellar explorer.
 
 Try **A stranger's hand** as well. The payment is refused and nothing is sent.
 
 ### On Android phones
-Download `airclasp.apk` from this repository's **Releases** page onto two phones with Android 8 or newer and open it. Android will ask you to allow the install, because the app is not in the Play Store. Release downloads may predate this source. Current camera builds require strong device biometrics for enrollment and approval.
+Download `airclasp.apk` from this repository's [Releases](https://github.com/Cjay-Cyber-2/airclasp/releases) page onto two phones with Android 8 or newer and open it. Android will ask you to allow the install, because the app is not in the Play Store. The phones need no screen lock, fingerprint or face set up.
 
-1. Online, on both phones: open Airclasp, type a name, press **Create test wallet**.
-2. On the paying phone: press **Reserve**, **Add funds**, and set some money aside. Then press **Send** and teach it your palm.
+1. Online, on both phones: press **Get started**, type a name, choose a 4-digit PIN and pick a wallet. The built-in **Airclasp wallet** is ready in seconds with free test money.
+2. On the paying phone: press **Set money aside**, choose an amount and type your PIN. Then press **Send** and teach it your palm.
 3. On the other phone: press **Sync now**, so it knows about the new reserve.
-4. Turn off Wi-Fi and mobile data on both. Leave Bluetooth on. Pay as in the steps above.
+4. Turn off Wi-Fi and mobile data on both. Pay as in the steps above. If Bluetooth is off, the app asks to turn it on and you press **Allow** once.
 
 To build it yourself you need the Android SDK and Java 17: `cd mobile && npm install && npx expo run:android --variant release`.
 
-### On iPhone
+### Your own wallet
+The wallet choice at the start can be changed later in **Settings**. With Freighter (renamed Varial in 2026) your account and money stay in Freighter, and it asks you to approve each online step: connecting, adding test money, setting money aside and taking it back. Switch it to **Test Net** first. Paying offline is approved with the PIN and your palm instead, because Freighter cannot sign without internet.
 
-Use a Mac with Xcode, CocoaPods and an Apple signing team. Run `cd mobile && npm ci && npx expo run:ios --device --configuration Release`. Connect two physical phones and follow the Android steps. Both phones stay in the foreground. Expo Go does not contain the Airclasp radio. This path is awaiting a device run.
+| Where | How | State |
+|---|---|---|
+| Computer | The Freighter extension in Chrome. In the demo press **Start over with new phones**, then **Get started** on one phone and pick Freighter | Written. Needs a run with a real extension |
+| Android phone | The Freighter app, through WalletConnect | Written. Needs a free WalletConnect project ID in `mobile/src/walletconnect.json`, then a rebuild |
 
-### Optional Freighter funding
-
-Run the browser demo and open [Fund a phone](http://localhost:4173/#fund) on a computer with the Freighter extension. In the app, open **My wallet** from the person icon. Copy its public G address. Verify the full address on both displays. Connect a funded Testnet wallet in the browser. Review the test XLM cost, then approve the payment in Freighter. After confirmation tap **Sync now** on the phone, then **Reserve → Add funds**. The extension never has to send its secret key to Airclasp. No extension is needed for the built-in demo.
-
-This page uses the pilot issuer's offer at 10 test USDC per test XLM, plus the transaction fee. If liquidity disappears the swap can fail. After an interrupted submission check the transaction before retrying. The form does not prove ownership of the destination.
+You can also open [Fund a phone](http://localhost:4173/#fund) in the running demo and send test USDC from a Freighter extension to any phone's address.
 
 ### Checks
 | Command | What it checks |
@@ -71,15 +71,15 @@ Every transaction from our test run is in [docs/testnet-run.json](docs/testnet-r
 ## How it works
 1. **Set aside.** While online, your money moves from your account into the contract. It is tied to one key that lives only on your phone.
 2. **Sync.** Every phone downloads the list of open reserves. That lets the person being paid check, with no internet, that your reserve is real and holds enough.
-3. **Agree.** The phones connect and encrypt what they say. Both people must have typed the same amount. You see the name, the end of their account and the amount, then unlock your phone to approve.
+3. **Agree.** The phones connect and encrypt what they say. Both people must have typed the same amount. You see the name, the end of their account and the amount, then type your Airclasp PIN to approve.
 4. **Close and open your hand.** Your phone reads your palm as you close your hand. The other phone's camera reads it again as you open it, and sends the reading back. Only if your own phone says it matches does it sign the payment.
 5. **Save first, then send.** Your phone writes the payment down and takes it off your balance before anything leaves it. A crash or a lost connection cannot make it forget.
-6. **Settle.** Either phone can submit the saved claim after acknowledgment. If the acknowledgment is lost, the sender checks the original reference before deciding whether to submit it manually. It can only ever pay the person named in it, and only once.
+6. **Settle.** The phone that was paid submits the saved claim by itself once it has internet. The claim can only ever pay the person named in it, and only once.
 
 ## What to be honest about
 **A payment made offline can still fail.** Your own app will not let you spend the same money twice. But someone who breaks into their own phone and copies it could promise the same money to two people who are both offline. Neither can know until they get online. The contract pays whoever arrives first, refuses the other, and records proof that the owner overspent. New payments from that reserve are then refused by every phone that has synced. The second person still loses out. No offline system without special hardware can fully prevent this, so the app calls each offline payment "pending" and says it may fail.
 
-**Palm matching is experimental.** It compares palm lines with ordinary code we wrote ourselves. It has not been measured on real people, so we make no claim about how often it is wrong. A good photo may fool it, and the other person's phone has to be trusted with the reading it takes. That is why your phone’s biometric prompt guards camera payments, and the palm alone can never spend. Palm pictures are never saved or sent. Your phone keeps a code made from your palm lines, and the phone you pay sees one such code for that payment.
+**Palm matching is experimental.** Google's MediaPipe finds the hand and our own code compares the palm lines. We measured it on public research photos: 324 comparisons of the same palm and 1,296 between different people. It accepted no stranger. It read every normal, blurred, shaky, far-away and torch-lit photo, and missed about 17 in 100 when the hand was badly tilted. That is a small test on photos, not a certified result on live people. A good photo of a palm may fool it, and the other person's phone has to be trusted with the reading it takes. That is why the PIN always comes first and the palm alone can never spend. Palm pictures are never saved or sent. Your phone keeps a code made from your palm lines, and the paid phone sends yours one such code for each payment.
 
 **A reserve is locked for a while.** You can pay from it for 7 days. After that there is a one-day wait so late payments can still arrive, and then you can take back what is left.
 
@@ -90,13 +90,14 @@ Every transaction from our test run is in [docs/testnet-run.json](docs/testnet-r
 | Payment rules and encryption | Real | Real, same code |
 | Link between phones | **Simulated**, inside one page | Bluetooth, real app code |
 | Hand | **Drawn** by default, or your own camera | Camera |
-| Phone lock | **Simulated** button | Strong device biometrics in camera builds |
+| PIN | Real, 1234 for the two ready-made phones | Real, chosen by you |
 | "No internet" | A switch that blocks the app's requests | Real |
 
 ### Not finished
-- **iPhone.** The Swift radio and scanner integration need a signed Xcode build and cross-device testing.
-- **Real hands and real phones.** We paid between two emulated Android phones over their virtual Bluetooth, using the drawn hand. The app's camera palm reader starts on an emulated phone too. We have not yet tried two physical phones or a live person's hand. Our camera checks used sample photos.
-- **Outside wallets.** Browser funding supports Freighter on Testnet. The phone still owns its separate test account. Direct mobile WalletConnect signing is outstanding.
+- **iPhone.** Not supported. The app is for Android, and the demo runs in any desktop browser.
+- **Real hands and real phones.** We paid between two emulated Android phones over their virtual Bluetooth, using the drawn hand. The rebuilt palm check has been measured on photos and still needs trying on two physical phones.
+- **Freighter.** See the table above for what each connection still needs.
+- **USDC from other networks.** Airclasp pays only with test USDC that is already on Stellar. Money on another network has to be moved to Stellar first, online. That step is not in the app.
 - **Large scale.** Each phone downloads every open reserve. That is fine for a pilot, not for millions of people.
 - **Not audited.** Do not use this with real money.
 
@@ -108,7 +109,7 @@ Every transaction from our test run is in [docs/testnet-run.json](docs/testnet-r
 | `mobile/src/chain` | Everything that talks to Stellar |
 | `mobile/src/screens`, `src/ui` | The app |
 | `mobile/src/demo` | The two-phone browser page and the drawn hand |
-| `mobile/modules/airclasp-radio` | Android Bluetooth in Kotlin and iOS CoreBluetooth in Swift |
+| `mobile/modules/airclasp-radio` | Android Bluetooth in Kotlin |
 | `mobile/scanner` | The camera page that finds the hand |
 
 [Product](docs/PRD.md) · [Interface and motion](docs/DESIGN.md) · [Trust and architecture](docs/ARCHITECTURE.md) · [Tests and results](docs/TESTS.md) · [Current status](docs/STATUS.md) · [Asset guide](design/README.md)

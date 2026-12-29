@@ -12,3 +12,4 @@ mobile/public/scanner/*
 !mobile/public/scanner/hand_landmarker.task
 mobile/src/ui/art.ts
 mobile/e2e/shots/
+mobile/e2e/shots-freighter/

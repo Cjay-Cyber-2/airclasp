@@ -1,6 +1,9 @@
 # Visual and interaction spec
 Use original, quiet native surfaces. Obsidian #1B191A background, cream #F5EBDD body, muted warm grey #AC9E94 secondary on dark, copper #FF986E action fill with obsidian text. Use dark text on cream. Never rely on color alone. Prefer system type, tabular amounts, 48–60 pt balance, 28 pt titles, 17 pt actions, 14 pt metadata. Allow scaling and wrapping. 8 pt rhythm, 24 pt page inset, 48 pt minimum targets, safe areas and keyboard respected. No decorative imagery over live camera. Avoid stock photos.
  
+## Version 0.2
+Flat brand shapes only, with no 3D objects and no glow. Raised surface #3A312F, deep copper #EF835A and green #9AD9A8 for money coming in. Rethink Sans Bold for headings and amounts, Inter for text. A full copper screen means money is in the hand or just handed over. A full cream screen means it has settled. The three logo pieces come apart and join while the app works, and clasp when something finishes. The hand is drawn as one filled shape and nothing is drawn over the live camera. Where this section and the lines below differ, this section wins.
+
 ## Screens
 - Launch with the copper mark, transition to available offline balance, last sync, pending total, Send, Receive, Reserve and recent activity. Keep live wallet balance clearly separate.
 - Amount entry shows USDC and exact decimal value, familiar keypad, backspace, available amount and one primary action. Discovery rows show verified name if available and account suffix. Display signed destination on review. 

@@ -3,7 +3,7 @@
 //   node e2e/demo.ts --offline  phones are given a made-up reserve, so no internet is used
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
-import {mkdirSync, writeFileSync} from 'node:fs'
+import {mkdirSync, rmSync, writeFileSync} from 'node:fs'
 import {ed25519} from '@noble/curves/ed25519.js'
 import {Keypair} from '@stellar/stellar-sdk'
 import {chromium, type Locator, type Page} from 'playwright-core'
@@ -13,6 +13,7 @@ import {sealPin} from '../src/core/pin.ts'
 const offline = process.argv.includes('--offline')
 const shots = process.env.SHOTS ?? 'e2e/shots'
 const port = 4210
+rmSync(shots, {recursive: true, force: true})
 mkdirSync(shots, {recursive: true})
 const server = spawn(process.execPath, ['scripts/serve.mjs', 'dist'], {env: {...process.env, PORT: String(port)}, stdio: 'ignore'})
 const browser = await chromium.launch(process.env.CHROME
