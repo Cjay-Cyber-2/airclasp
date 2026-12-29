@@ -71,15 +71,15 @@ The app after the changes listed in [STATUS.md](STATUS.md). "Emulator" is two An
 
 | Exercise | Result | Where |
 |---|---|---|
-| Types, and 57 automated tests | Pass | Code |
-| Full payment on the new screens, then settled | Pass, transaction [`f8b37e58…`](https://stellar.expert/explorer/testnet/tx/f8b37e583b07f736c53abdce50decf341726a0ec243d21332ff01269a575be92), [pictures](browser-run) | Browser, testnet |
+| Types, and 67 automated tests | Pass | Code |
+| Full payment on the new screens, then settled | Pass, transaction [`b83811d9…`](https://stellar.expert/explorer/testnet/tx/b83811d94e5809aa788b021e477dadb8aeb56c6e16e802b6b188cab1cc7ff423), [pictures](browser-run) | Browser, testnet |
 | Wrong hand when closing, and another hand when opening | Refused, nothing sent | Browser, with drawn hands |
 | App PIN asked before every payment | Pass | Browser, emulator |
 | Three offline purchases, a copied phone, a repeated claim, early and late refunds | All as expected ([every transaction](testnet-run.json)) | Code, testnet |
 | Pay between two Freighter accounts, with Freighter never asked while offline | Pass, transaction [`9a3ad3ca…`](https://stellar.expert/explorer/testnet/tx/9a3ad3ca3b945a776cf5c2d0cdbd8db408a42935f11b0ea656b6b965bcb5e500), [pictures](freighter-run) | Browser, testnet, with a stand-in for the extension |
 | Bluetooth off: the app asks, one press on Allow turns it on | Pass ([picture](android-run/10-bluetooth-question.png)) | Emulator |
 | Camera palm reader starts inside the app and asks for a palm | Pass ([picture](android-camera/03-camera-reader.png)) | Emulator with Google's Android 14 image |
-| Find, connect and pay over Bluetooth, settles by itself when the internet returns | Pass, transaction [`b6937d56…`](https://stellar.expert/explorer/testnet/tx/b6937d56c7519dcab93381d491dcb3df761a4d611cb09fc41fcc6626abacf20c), [pictures](android-run) | Emulator, with a drawn hand |
+| Find, connect and pay over Bluetooth, settles by itself when the internet returns | Pass, transaction [`14b2387a…`](https://stellar.expert/explorer/testnet/tx/14b2387a5fe35c9a55168713e63ea2e9fa76cda2f068a46b30dff69ff4caea4d), [pictures](android-run) | Emulator, with a drawn hand |
 
 ### Palm check, on public research photos
 The photos were changed to look like bad phone pictures. 324 comparisons were of the same palm and 1,296 of different people's palms. The photos are not in this repository.
@@ -122,12 +122,14 @@ No stranger was accepted. The check it replaced missed 23% of torch-lit palms an
 | Change | Checked how |
 |---|---|
 | The search pauses before connecting. A try that hangs is dropped after 4 seconds and made again by itself, up to 4 times, at the other phone's newest address | Compiled, and paid over the emulators' virtual Bluetooth. **Not yet tried again on real phones** |
-| A connection that breaks before anything is agreed is made again without asking the person | Types only. Not forced to happen in a test |
+| A connection that breaks before anything is agreed is made again without asking the person | Browser edition with the pretend link broken on purpose twice in a row: it joined by itself and the payment finished |
 | Bluetooth switched off halfway is noticed and said | Compiled only |
 | The palm reader loads while the person checks the payment, so the camera opens at once | Chrome: camera stays off until needed, then starts in under half a second. Not timed on a real phone |
 | The hand that puts the money down must match the saved palm and the hand that picked it up | Automated test |
 | A palm that is only fairly close must match in two separate looks | Automated test, and the photos below |
 | A silent WalletConnect line is replaced by a new one | Automated test |
+
+The app with these changes passed all three emulator checks (payment over Bluetooth, camera reader, wallet), and only then replaced the download. In that run the phones connected in 0.2 seconds on the first try, both times. The virtual radio is kinder than a real one, so this does not prove the fix on real phones.
 
 ### Palm check with the stricter rule, on research photos
 Photos of 600 palms, each taken on two days. The palm was saved from the first day and read on the second. The photos are not in this repository.
