@@ -1,5 +1,12 @@
 {
-  "ranAt": "2026-12-29T16:02:42.638Z",
+  "ranAt": "2026-12-29T16:39:14.815Z",
   "wallet": "stand-in for the Freighter app",
-  "failed": "Error: Airclasp asked Freighter for 0 things, not 1: "
+  "connected": true,
+  "setAside": true,
+  "asked": [
+    "connect",
+    "stellar_signMessage",
+    "stellar_signXDR",
+    "stellar_signXDR"
+  ]
 }
