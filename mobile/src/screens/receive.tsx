@@ -20,7 +20,7 @@ export function Receive() {
   // Money set aside a minute ago on the other phone is only accepted once this phone has seen it.
   useEffect(() => { if (online) sync() }, [online, sync, amount])
   if (amount) return <Listen amount={amount} onBack={() => setAmount(null)}/>
-  const stale = syncedAtMs === null || now - syncedAtMs > MAX_SNAPSHOT_AGE_MS
+  const stale = !online && (syncedAtMs === null || now - syncedAtMs > MAX_SNAPSHOT_AGE_MS)
   return (
     <AmountEntry title="Receive" amount={typed} onChange={setTyped} onBack={back} detail="How much are they paying you?"
       error={stale ? 'Go online once today, so this phone can check that people really have the money.' : null}
@@ -83,6 +83,7 @@ function Listen({amount, onBack}: {amount: string; onBack: () => void}) {
 function Steps({session, amount, onAgain}: {session: PayeeSession; amount: string; onAgain: () => void}) {
   const {go} = useApp()
   const {incoming} = useWallet()
+  const online = useOnline()
   const state = useSyncExternalStore<PayeeState>(run => session.subscribe(run), () => session.state)
   useEffect(() => {
     if (state.step === 'received') feel('claimStored')
@@ -123,6 +124,9 @@ function Steps({session, amount, onAgain}: {session: PayeeSession; amount: strin
   )
   if (payment.status === 'settled') return (
     <Moment bold="cream" mood="clasp" amount={pretty(amount)} title="Payment settled" detail="It’s in your wallet, on Stellar." footer={footer}/>
+  )
+  if (online && payment.status === 'pending') return (
+    <Moment bold mood="loop" amount={pretty(amount)} title="Payment received" detail="Saved on this phone. Settling on Stellar now." footer={footer}/>
   )
   return (
     <Moment bold mood="clasp" amount={pretty(amount)} title="Payment received" detail="Saved on this phone. It settles by itself when you have internet, and can still fail until then." footer={footer}/>

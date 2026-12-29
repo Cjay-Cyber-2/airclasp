@@ -1,6 +1,6 @@
-import {useState, useSyncExternalStore, type ReactNode} from 'react'
+import {useEffect, useState, useSyncExternalStore, type ReactNode} from 'react'
 import {
-  Image, Platform, Pressable, ScrollView, StyleSheet, Text as NativeText, TextInput, View,
+  Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text as NativeText, TextInput, View,
   type StyleProp, type TextStyle, type ViewStyle,
 } from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
@@ -105,16 +105,22 @@ export function Header({title, onBack, right}: {title?: string; onBack?: () => v
 }
 
 /** `tab` pages sit above the tab bar, which already keeps clear of the bottom edge. */
-export function Screen({header, children, footer, center, tab, back = color.obsidian}: {
+export function Screen({header, children, footer, center, tab, back = color.obsidian, refresh}: {
   header?: ReactNode; children: ReactNode; footer?: ReactNode; center?: boolean; tab?: boolean; back?: string
+  /** Pull down to run this. */
+  refresh?: {busy: boolean; now(): void}
 }) {
   const inset = useSafeAreaInsets()
+  const [pulled, setPulled] = useState(false)
+  useEffect(() => { if (pulled && !refresh?.busy) setPulled(false) }, [refresh?.busy])
   return (
     <View style={{flex: 1, backgroundColor: back, paddingTop: inset.top + 10, paddingBottom: tab ? 0 : inset.bottom + 20}}>
       {back !== color.obsidian && <PhoneBars icons="dark"/>}
       {header}
       <ScrollView style={{flex: 1}} contentContainerStyle={[styles.content, center && {alignItems: 'center'}]}
-        keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+        refreshControl={refresh && <RefreshControl refreshing={pulled && refresh.busy} tintColor={color.copper} colors={[color.copper]}
+          progressBackgroundColor={color.surface} onRefresh={() => { setPulled(true); refresh.now() }}/>}>
         {children}
       </ScrollView>
       {footer && <View style={styles.footer}>{footer}</View>}

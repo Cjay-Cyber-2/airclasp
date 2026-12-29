@@ -20,6 +20,8 @@ export interface Environment {
   wallet: Wallet
   now(): number
   random(bytes: number): Uint8Array
+  /** Downloads the public reserve list again. Fails when there is no internet. */
+  refresh?(): Promise<void>
 }
 
 export const REQUEST_LIFETIME_MS = 3 * 60_000
@@ -272,6 +274,7 @@ export class PayeeSession extends Session<PayeeState> {
   #signature: string
   #channel: SecureChannel | null = null
   #challenge: string
+  #looking = false
 
   constructor(link: Link, env: Environment, terms: PayeeTerms) {
     super(link, env, {step: 'waiting'})
@@ -339,7 +342,7 @@ export class PayeeSession extends Session<PayeeState> {
 
   #handle(incoming: ToPayee) {
     const state = this.state
-    if (incoming.type === 'select' && state.step === 'waiting') this.#select(incoming)
+    if (incoming.type === 'select' && state.step === 'waiting' && !this.#looking) this.#select(incoming)
     else if (incoming.type === 'armed' && state.step === 'joined') {
       this.go({...state, step: 'hand', retry: false})
     } else if (incoming.type === 'hand' && state.step === 'checking' && !incoming.matched) {
@@ -357,14 +360,36 @@ export class PayeeSession extends Session<PayeeState> {
       if (!ed25519.verify(fromHex(incoming.proof), proof, fromHex(incoming.deviceKey), {zip215: false})) {
         throw new Error('This phone does not control that reserve')
       }
-      const reserve = this.env.wallet.checkPayer(
-        incoming.reserveId, incoming.deviceKey, this.request.amount, this.env.now())
-      this.go({step: 'joined', payer: String(incoming.name).slice(0, 40), reserve})
-      this.#send({type: 'ready', challenge: this.#challenge})
+      try {
+        this.#join(incoming)
+      } catch (reason) {
+        if (!this.env.refresh) throw reason
+        // Our copy of the list may be older than their money. Look once more before saying no.
+        this.#looking = true
+        void this.env.refresh().catch(() => {}).then(() => {
+          if (this.state.step !== 'waiting') return
+          try {
+            this.#join(incoming)
+          } catch (error) {
+            this.#refuse(message(error))
+          }
+        })
+      }
     } catch (error) {
-      this.#send({type: 'refuse', reason: message(error)})
-      this.go({step: 'stopped', reason: message(error)})
+      this.#refuse(message(error))
     }
+  }
+
+  #join(incoming: Extract<ToPayee, {type: 'select'}>) {
+    const reserve = this.env.wallet.checkPayer(
+      incoming.reserveId, incoming.deviceKey, this.request.amount, this.env.now())
+    this.go({step: 'joined', payer: String(incoming.name).slice(0, 40), reserve})
+    this.#send({type: 'ready', challenge: this.#challenge})
+  }
+
+  #refuse(reason: string) {
+    this.#send({type: 'refuse', reason})
+    this.go({step: 'stopped', reason})
   }
 
   #claim(incoming: Extract<ToPayee, {type: 'claim'}>, state: Extract<PayeeState, {step: 'checking'}>) {

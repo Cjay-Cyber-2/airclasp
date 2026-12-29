@@ -108,6 +108,18 @@ test('the payer never cashes a payment in, and sees when the other person has', 
   assert.equal(payer.available(11), 20n)
 })
 
+test('one claim that cannot settle yet does not hold up the next', async () => {
+  const {chain} = ledger()
+  const ada = phone('ADA')
+  ada.addIncoming(payment('stuck'))
+  ada.addIncoming(payment('fine'))
+  await assert.rejects(sync({...chain, redeem: async (signer, signed) => {
+    if (signed.claim.paymentId === 'stuck') throw new Error('no answer')
+    return chain.redeem(signer, signed)
+  }}, ada, helper, null, () => 5))
+  assert.deepEqual(ada.state.incoming.map(({paymentId, status}) => [paymentId, status]), [['fine', 'settled'], ['stuck', 'pending']])
+})
+
 test('a concurrent redemption wins without a false failure on the recipient', async () => {
   const {chain, paid} = ledger()
   const ada = phone('ADA')

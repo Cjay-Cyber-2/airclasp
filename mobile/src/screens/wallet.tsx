@@ -10,7 +10,7 @@ import solflare from '../../../assets/wallets/solflare.png'
 import varial from '../../../assets/wallets/varial.png'
 import {Badge, Button, Group, Header, Moment, Notice, Row, Screen, Text} from '../ui/parts.tsx'
 import {color, radius} from '../ui/theme.ts'
-import {useApp, useNow, useOnline, useTask, useWallet} from './context.ts'
+import {useApp, useNow, useOnline, useSync, useTask, useWallet} from './context.ts'
 import {day, short, walletName} from './words.ts'
 
 export function WalletLogo({kind, size}: {kind: WalletKind; size?: number}) {
@@ -28,7 +28,7 @@ export function WalletPage() {
   const share = held + aside > 0n ? Number(aside * 1000n / (held + aside)) / 10 : 0
   const {reserve} = wallet
   return (
-    <Screen tab header={<Header title="Wallet"/>}>
+    <Screen tab refresh={useSync()} header={<Header title="Wallet"/>}>
       <View style={{backgroundColor: color.surface, borderRadius: radius.card, padding: 22}}>
         <Text tone="muted">All your money</Text>
         <Text kind="balance" numberOfLines={1} style={{marginTop: 2}}>{formatUnits(held + aside)}<Text kind="heading"> USDC</Text></Text>

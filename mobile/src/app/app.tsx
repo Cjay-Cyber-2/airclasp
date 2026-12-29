@@ -107,8 +107,9 @@ function Page({route, leave}: {route: Route; leave: (next?: Route) => void}) {
 }
 
 const CHECK_AGAIN_MS = 20_000
+const SETTLING_MS = 4_000
 
-/** Syncs when the app opens, when the internet comes back, after a payment, and while one is unsettled. */
+/** Keeps the phone up to date by itself while it has internet, and more often while a payment is settling. */
 function useAutoSync(phone: Phone, ready: boolean): SyncState {
   const online = useOnline()
   const {incoming, outgoing} = useWallet()
@@ -122,8 +123,8 @@ function useAutoSync(phone: Phone, ready: boolean): SyncState {
     const count = ready && online ? pending + 1 : 0
     if (count > prior.current) now()
     prior.current = count
-    if (count < 2) return
-    const timer = setInterval(now, CHECK_AGAIN_MS)
+    if (!count) return
+    const timer = setInterval(now, count > 1 ? SETTLING_MS : CHECK_AGAIN_MS)
     return () => clearInterval(timer)
   }, [ready, online, pending, now])
   return useMemo(() => ({busy, error, now}), [busy, error, now])

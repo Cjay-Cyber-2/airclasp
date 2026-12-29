@@ -15,10 +15,11 @@ export function Home() {
   const pending = phone.wallet.pendingIn()
   const {reserve} = wallet
   const open = reserve && !reserve.closed
-  const {busy} = useSync()
+  const sync = useSync()
+  const {busy} = sync
   const first = !wallet.incoming.length && !wallet.outgoing.length
   return (
-    <Screen tab header={
+    <Screen tab refresh={sync} header={
       <View style={{paddingHorizontal: 20, paddingBottom: 10, minHeight: 56, flexDirection: 'row', alignItems: 'center'}}>
         <Text kind="heading" style={{flex: 1}} numberOfLines={1}>Hi, {wallet.name}</Text>
         <Connection/>

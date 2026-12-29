@@ -15,6 +15,8 @@ const app = freighterPhone({
   // The wallet uses the first address and Airclasp the second, so this also proves the two can talk.
   start: () => startWalletConnect(walletconnect.projectId, process.argv[2]),
   open: async link => { if (link.includes('?')) await wallet.pair(pairingIn(link)) },
+  // The person comes back after a moment, so the line is dropped and picked up again each time.
+  onReturn: tell => { const timer = setTimeout(tell, 300); return () => clearTimeout(timer) },
 })
 const account = await app.connect()
 assert.equal(account, wallet.key.publicKey())

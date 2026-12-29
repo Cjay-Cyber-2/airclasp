@@ -12,7 +12,7 @@ Cjay tried the app on real phones and asked for the changes below on 29 December
 - **Wallet connection.** On Cjay's phone the first WalletConnect build waited for ever and Varial (Freighter's new name) never opened. The app now has a time limit, says why it stopped, and can try again. MetaMask, Phantom and Solflare are listed with the reason they cannot be used. Not yet confirmed on the real phone.
 - **Screens.** Home, Activity, Wallet and Settings, with Set aside, Add money, Send online, Receipt and How it works pages. The three-piece logo shows loading. No 3D art or glow.
 - **Android only.** The iPhone radio was removed.
-- Both phones must sync online before paying. A new reserve is invisible to a receiver whose last sync predates it.
+- A receiver with internet looks up a new reserve by itself, also in the middle of a payment. A receiver that has been offline since the reserve was opened cannot check it, so it refuses.
 
 ## Works, and seen working
 - **Contract** (`contracts/reserve`): deployed on testnet. 11 tests pass.

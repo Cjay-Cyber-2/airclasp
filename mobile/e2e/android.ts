@@ -246,6 +246,38 @@ async function pay() {
   await payee.picture('receipt')
   result.settled = true
   result.tx = await paidTransaction(payeeSuffix, 150_000_000n)
+
+  // With the internet on, nobody syncs and nobody waits: set more aside, pay, and it settles.
+  await payer.internet(true)
+  await payer.press('Done')
+  await payer.find('Up to date', 60_000)
+  await payer.press('Set money aside')
+  await payer.type('10')
+  await payer.press(/^(Set aside|Add)/)
+  await payer.find('Enter your PIN')
+  await payer.type(PIN)
+  await payer.find('Set aside. You can pay offline now', 120_000)
+  await payer.press('Done')
+  await payee.press('Back')
+  await payee.press('Done')
+  await payee.press('Receive')
+  await payee.type('40')
+  await payee.press('Ask for it')
+  await payee.find('Waiting for them to pay', 60_000)
+  await payer.press('Send')
+  await payer.type('40')
+  await payer.press('Find them')
+  await payer.press(/^Ada, /)
+  await payer.press('Continue')
+  await payer.find('Enter your PIN')
+  await payer.type(PIN)
+  await payer.press('Use a drawn hand', 'Show it, then close it')
+  await payer.find('It’s in your hand')
+  await payee.press('Use a drawn hand', 'Show the fist, then open it')
+  await payee.find('Payment settled', 60_000)
+  await payer.find('Payment settled', 60_000)
+  await payee.picture('settled-online')
+  result.settledOnline = true
   console.log('Two Android phones paid over Bluetooth, offline, and it settled on Stellar.')
 }
 

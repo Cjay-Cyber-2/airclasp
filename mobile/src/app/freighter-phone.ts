@@ -9,6 +9,7 @@ const METHODS = ['stellar_signXDR', 'stellar_signMessage']
 const OPEN = 'freighterwallet://'
 const APPROVE_LIMIT = 5 * 60_000
 const REACH_LIMIT = 40_000
+const SEND_LIMIT = 8000
 /** WalletConnect's two addresses. Some internet providers block one of them. */
 const RELAYS = ['relay.walletconnect.org', 'relay.walletconnect.com']
 
@@ -22,12 +23,20 @@ export type Link = {
   request<T>(ask: {topic: string; chainId: string; request: {method: string; params: object}}): Promise<T>
   disconnect(ask: {topic: string; reason: {code: number; message: string}}): Promise<void>
   session: {getAll(): Session[]}
+  on?(event: 'session_request_sent', tell: (sent: {topic: string}) => void): unknown
+  off?(event: 'session_request_sent', tell: (sent: {topic: string}) => void): unknown
+  /** Connects again and collects answers that came while this app was behind another one. */
+  wake?(): Promise<void>
 }
 type Surroundings = {
   start(): Promise<Link>
   open(url: string): Promise<unknown>
   /** Says in plain words why WalletConnect did not answer. */
   explain?(): Promise<string>
+  /** Tells when the person comes back from the wallet. Returns a way to stop telling. */
+  onReturn?(tell: () => void): () => void
+  /** Brings this app back in front, where Android allows it. */
+  comeBack?(): void
   reachLimit?: number
 }
 
@@ -54,6 +63,21 @@ const waitFor = <T>(work: Promise<T>, limit: number, wait: Omit<WalletWait, 'can
     walletWait.set(null)
   })
 }
+/** The wallet must not open before the question is on its way, or it opens with nothing to approve. */
+const whenSent = (client: Link, topic: string): Promise<void> => {
+  if (!client.on) return Promise.resolve()
+  let done = () => {}
+  let timer: ReturnType<typeof setTimeout>
+  const tell = (sent: {topic: string}) => { if (sent.topic === topic) done() }
+  client.on('session_request_sent', tell)
+  return new Promise<void>(resolve => {
+    done = resolve
+    timer = setTimeout(resolve, SEND_LIMIT)
+  }).finally(() => {
+    clearTimeout(timer)
+    client.off?.('session_request_sent', tell)
+  })
+}
 /** Only an app's own link, never a web page or a file. */
 const appLink = (session: Session) => {
   const link = session.peer?.metadata?.redirect?.native
@@ -61,7 +85,7 @@ const appLink = (session: Session) => {
 }
 
 /** A wallet app on this phone, reached through WalletConnect. Its keys never leave it. */
-export function freighterPhone({start, open, explain, reachLimit = REACH_LIMIT}: Surroundings): WalletApp {
+export function freighterPhone({start, open, explain, onReturn, comeBack, reachLimit = REACH_LIMIT}: Surroundings): WalletApp {
   let started: Promise<Link> | null = null
   const link = () => {
     started ??= start().catch(reason => {
@@ -81,23 +105,32 @@ export function freighterPhone({start, open, explain, reachLimit = REACH_LIMIT}:
       throw new Error(await explain?.() ?? 'Could not reach WalletConnect. Check the internet and try again')
     }
   }
+  /** Android cuts the line while the wallet is in front. Pick it up again as soon as the person is back. */
+  const listenAgain = <T>(client: Link, work: Promise<T>): Promise<T> => {
+    const stop = onReturn?.(() => void client.wake?.().catch(() => {}))
+    return work.finally(() => stop?.())
+  }
   const ask = async <T>(account: string, method: string, params: object): Promise<T> => {
     const client = await reach(link())
     const session = client.session.getAll().filter(entry => accountOf(entry) === account && entry.expiry * 1000 > Date.now()).at(-1)
     if (!session) throw new Error('Your wallet is no longer connected. Connect it again on the Wallet page')
+    const sent = whenSent(client, session.topic)
     const answer = client.request<T>({topic: session.topic, chainId: CHAIN, request: {method, params}})
     answer.catch(() => {})
     const native = appLink(session)
     const again = native ? () => void open(native).catch(() => {}) : undefined
-    again?.()
-    return waitFor(answer, APPROVE_LIMIT, {again}).catch(reason => { throw refused(reason) })
+    let answered = false
+    answer.then(() => { answered = true }, () => { answered = true })
+    void sent.then(() => { if (!answered) again?.() })
+    return listenAgain(client, waitFor(answer, APPROVE_LIMIT, {again})).catch(reason => { throw refused(reason) })
   }
   return {
     anyWallet: true,
     async connect(any = false) {
-      const {uri, approval} = await reach(link().then(client => client.connect({
+      const client = await reach(link())
+      const {uri, approval} = await reach(client.connect({
         optionalNamespaces: {stellar: {chains: [CHAIN], methods: METHODS, events: ['accountsChanged']}},
-      })))
+      }))
       if (!uri) throw new Error('Could not start the connection. Try again')
       const answer = approval()
       answer.catch(() => {})
@@ -108,7 +141,7 @@ export function freighterPhone({start, open, explain, reachLimit = REACH_LIMIT}:
           : 'Varial (Freighter) is not on this phone. Install it from the Play Store, then try again')
       })
       const again = () => void open(address).catch(() => {})
-      const account = accountOf(await waitFor(answer, APPROVE_LIMIT, {again}).catch(reason => { throw refused(reason) }))
+      const account = accountOf(await listenAgain(client, waitFor(answer, APPROVE_LIMIT, {again})).catch(reason => { throw refused(reason) }))
       if (!account) throw new Error('Your wallet did not share a Stellar account. Try another wallet')
       return account
     },
@@ -118,6 +151,7 @@ export function freighterPhone({start, open, explain, reachLimit = REACH_LIMIT}:
     },
     async sign(account, transaction) {
       const {signedXDR} = await ask<{signedXDR: string}>(account, 'stellar_signXDR', {xdr: transaction})
+      comeBack?.()
       return signedXDR
     },
     async disconnect() {
@@ -149,7 +183,7 @@ export async function explainSilence(visit: Visit = fetch, now = Date.now(), lim
   return 'WalletConnect did not answer in time. Try again'
 }
 
-type Core = {core: {relayer: {relayUrl?: string; transportClose(): Promise<void>; transportOpen(url: string): Promise<void>}}}
+type Core = {core: {relayer: {relayUrl?: string; transportClose(): Promise<void>; transportOpen(url: string): Promise<void>; restartTransport(): Promise<void>}}}
 /** Loaded only when someone picks a wallet app, because the client is large. */
 export async function startWalletConnect(projectId: string, relay?: string): Promise<Link> {
   const [{SignClient}, found] = await Promise.all([
@@ -170,5 +204,5 @@ export async function startWalletConnect(projectId: string, relay?: string): Pro
     await relayer.transportClose()
     await relayer.transportOpen(relayUrl).catch(() => {})
   }
-  return client as unknown as Link
+  return Object.assign(client as unknown as Link, {wake: () => relayer.restartTransport()})
 }

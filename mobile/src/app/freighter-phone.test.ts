@@ -32,6 +32,34 @@ test('opens Freighter with the pairing link, then asks it to sign', async () => 
   await assert.rejects(app.sign(ACCOUNT, 'XDR'), /no longer connected/)
 })
 
+test('opens the wallet once the question is sent, and listens again when the person comes back', async () => {
+  let answer = (_: unknown) => {}
+  const tells = new Set<(sent: {topic: string}) => void>()
+  let back = () => {}
+  let woken = 0
+  const opened: string[] = []
+  const session = {topic: 't', expiry: 9e9, namespaces: {stellar: {accounts: [`stellar:testnet:${ACCOUNT}`]}}, peer: {metadata: {redirect: {native: 'wallet://'}}}}
+  const app = freighterPhone({
+    start: async () => ({
+      session: {getAll: () => [session]}, request: () => new Promise(resolve => { answer = resolve }),
+      on: (_: string, tell: (sent: {topic: string}) => void) => tells.add(tell), off: (_: string, tell: (sent: {topic: string}) => void) => tells.delete(tell),
+      wake: async () => { woken++; answer({signedXDR: 'SIGNED'}) },
+    }) as unknown as Link,
+    open: async url => void opened.push(url), onReturn: tell => { back = tell; return () => { back = () => {} } },
+  })
+  const signing = app.sign(ACCOUNT, 'XDR')
+  await new Promise(setImmediate)
+  assert.deepEqual(opened, [])
+  tells.forEach(tell => tell({topic: 't'}))
+  await new Promise(setImmediate)
+  assert.deepEqual(opened, ['wallet://'])
+  back()
+  assert.equal(await signing, 'SIGNED')
+  assert.equal(woken, 1)
+  back()
+  assert.equal(woken, 1)
+})
+
 test('a refusal and a missing app are said plainly', async () => {
   const {app} = wallet(async () => { throw {code: 5000, message: 'User rejected'} })
   await app.connect()

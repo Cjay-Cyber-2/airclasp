@@ -14,8 +14,10 @@ export async function sync(
 ): Promise<void> {
   const startedAtMs = now()
   // Oldest first: the first claim to arrive is the one that gets paid.
+  // One that cannot settle yet must not hold up the ones behind it.
+  const failures: unknown[] = []
   for (const payment of [...wallet.state.incoming].reverse()) {
-    if (payment.status === 'pending') await settle(chain, wallet, signer, payment)
+    if (payment.status === 'pending') await settle(chain, wallet, signer, payment).catch(error => failures.push(error))
   }
   for (const payment of [...wallet.state.outgoing].reverse()) {
     if (!payment.settled) await reconcile(chain, wallet, payment)
@@ -29,6 +31,7 @@ export async function sync(
   }
   const {usdc, xlm} = await chain.balance(wallet.state.account!)
   wallet.setWalletBalance(usdc, xlm)
+  if (failures.length) throw failures[0]
 }
 
 async function settle(chain: SettlementChain, wallet: Wallet, signer: Signer, payment: Incoming) {

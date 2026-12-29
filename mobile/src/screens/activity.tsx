@@ -3,7 +3,7 @@ import {Pressable, View} from 'react-native'
 import {formatUnits} from '../core/wallet.ts'
 import {Header, Screen, Text} from '../ui/parts.tsx'
 import {color, radius} from '../ui/theme.ts'
-import {useNow, useWallet} from './context.ts'
+import {useNow, useSync, useWallet} from './context.ts'
 import {entries, Payments, type Way} from './home.tsx'
 
 const WAYS: [Way, string][] = [['all', 'All'], ['in', 'Received'], ['out', 'Sent']]
@@ -15,7 +15,7 @@ export function Activity() {
   const total = (which: 'in' | 'out') => formatUnits(entries(wallet, which).filter(entry => entry.state !== 'problem')
     .reduce((sum, {amount}) => sum + BigInt(amount), 0n))
   return (
-    <Screen tab header={<Header title="Activity"/>}>
+    <Screen tab refresh={useSync()} header={<Header title="Activity"/>}>
       <View style={{flexDirection: 'row', gap: 12, marginBottom: 16}}>
         {([['in', 'Received'], ['out', 'Sent']] as const).map(([which, label]) => (
           <View key={which} style={{flex: 1, backgroundColor: color.surface, borderRadius: radius.row, padding: 18}}>

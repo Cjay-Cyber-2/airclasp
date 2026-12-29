@@ -12,6 +12,8 @@ import type {Peer, Platform, WalletApp} from './platform.ts'
 export const START_BALANCE = '200'
 const RESERVE_DAYS = 7
 const DAY_MS = 86_400_000
+/** Shorter than the time the paying phone waits for an answer. */
+const LOOK_UP_MS = 9_000
 
 export const suffix = (account: string) => account.slice(-4)
 
@@ -175,6 +177,16 @@ export class Phone {
     return this.#syncing
   }
 
+  /** Only the public list, so someone waiting to be paid is not held up by anything else. */
+  async refreshReserves() {
+    const startedAtMs = Date.now()
+    const listings = await Promise.race([
+      this.chain.listReserves(),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Stellar took too long to answer')), LOOK_UP_MS)),
+    ])
+    this.wallet.setListings(listings, startedAtMs)
+  }
+
   // Nearby payments
 
   receive(link: Link, amount: string): PayeeSession {
@@ -235,7 +247,10 @@ export class Phone {
   }
 
   #environment(): Environment {
-    return {deployment: this.#network, wallet: this.wallet, now: Date.now, random: this.platform.random}
+    return {
+      deployment: this.#network, wallet: this.wallet, now: Date.now, random: this.platform.random,
+      refresh: () => this.refreshReserves(),
+    }
   }
 }
 

@@ -34,7 +34,7 @@ Download `airclasp.apk` from this repository's [Releases](https://github.com/Cja
 
 1. Online, on both phones: press **Get started**, type a name, choose a 4-digit PIN and pick a wallet. The built-in **Airclasp wallet** is ready in seconds with free test money.
 2. On the paying phone: press **Set money aside**, choose an amount and type your PIN. Then press **Send** and teach it your palm.
-3. On the other phone: press **Sync now**, so it knows about the new reserve.
+3. Keep the other phone open and online for a moment. It picks up the new reserve by itself, or pull down to refresh.
 4. Turn off Wi-Fi and mobile data on both. Pay as in the steps above. If Bluetooth is off, the app asks to turn it on and you press **Allow** once.
 
 To build it yourself you need the Android SDK and Java 17: `cd mobile && npm install && npx expo run:android --variant release`.

@@ -223,7 +223,7 @@ export class Wallet {
       throw new Error('Go online once to refresh the list of reserves')
     }
     const listing = listings.find(entry => entry.id === reserveId)
-    if (!listing) throw new Error('The phone getting paid has not seen this set-aside money yet. On that phone, go online, press Sync now, then try again')
+    if (!listing) throw new Error('The phone getting paid has been offline since this money was set aside. Turn its internet on, then try again')
     if (listing.deviceKey !== deviceKey) throw new Error('This phone does not control that reserve')
     if (listing.closed || nowMs >= listing.expiresAt * 1000) throw new Error('The payer’s reserve has expired')
     if (listing.overdrafts > 0) throw new Error('This payer has overspent a reserve before')

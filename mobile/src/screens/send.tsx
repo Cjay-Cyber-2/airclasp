@@ -9,7 +9,7 @@ import {feel} from '../ui/haptics.ts'
 import {Creases} from '../ui/motion.tsx'
 import {Button, Card, Face, Fact, Header, Moment, Notice, Row, Screen, Text} from '../ui/parts.tsx'
 import {color, radius} from '../ui/theme.ts'
-import {plain, useApp, useNow, useWallet} from './context.ts'
+import {plain, useApp, useNow, useOnline, useWallet} from './context.ts'
 import {HandScan} from './hand-scan.tsx'
 import {AmountEntry, pretty, readAmount, tidy} from './money.tsx'
 import {EnterPin} from './pin.tsx'
@@ -124,6 +124,7 @@ function Steps({session, amount, problem, onLeave}: {
 }) {
   const {phone, go} = useApp()
   const {outgoing} = useWallet()
+  const online = useOnline()
   const state = useSyncExternalStore<PayerState>(run => session.subscribe(run), () => session.state)
   const [mismatch, setMismatch] = useState(false)
   const [asking, setAsking] = useState(false)
@@ -206,7 +207,7 @@ function Steps({session, amount, problem, onLeave}: {
   )
   if (settled) return <Moment bold="cream" mood="clasp" amount={pretty(amount)} title="Payment settled" detail={`${name} has it in their wallet, on Stellar.`} footer={footer}/>
   if (state.step === 'delivered') return (
-    <Moment bold mood="clasp" amount={pretty(amount)} title={`Sent to ${name}`} detail={`It settles by itself when ${name}’s phone has internet.`} footer={footer}/>
+    <Moment bold mood="clasp" amount={pretty(amount)} title={`Sent to ${name}`} detail={online ? 'Settling on Stellar now.' : `It settles by itself when ${name}’s phone has internet.`} footer={footer}/>
   )
   return (
     <Moment mood="apart" amount={pretty(amount)} title={`${name}’s phone didn’t confirm it`}

@@ -133,6 +133,31 @@ test('a payment moves from reserve to a saved, verifiable claim', () => {
   assert.ok(verifyClaim(deployment, incoming.signed, reserve.deviceKey))
 })
 
+test('money set aside a moment ago is looked up during the payment', async () => {
+  const {payer, ada, reserve} = setup()
+  const newer = {...reserve, id: '2'}
+  payer.wallet.setReserve(newer)
+  ada.env.refresh = async () => ada.wallet.setListings([newer], START)
+  const {paying, receiving} = meet(payer, ada, '15')
+  paying.select('15', payer.deviceSecret)
+  await new Promise(setImmediate)
+  assert.equal(receiving.state.step, 'joined')
+  assert.equal(paying.state.step, 'accepted')
+})
+
+test('money that Stellar does not list is still refused after looking again', async () => {
+  const {payer, ada, reserve} = setup()
+  payer.wallet.setReserve({...reserve, id: '2'})
+  for (const refresh of [async () => ada.wallet.setListings([reserve], START), async () => { throw new Error('offline') }]) {
+    ada.env.refresh = refresh
+    const {paying, receiving} = meet(payer, ada, '15')
+    paying.select('15', payer.deviceSecret)
+    await new Promise(setImmediate)
+    assert.equal(receiving.state.step, 'stopped')
+    assert.equal(paying.state.step, 'stopped')
+  }
+})
+
 test('two orders for the same merchant are separate payments', () => {
   const {payer, ada} = setup()
   pay(payer, ada, '15')
@@ -239,7 +264,7 @@ test('a crash between the debit and the signature releases the money', () => {
 
 test('recipients refuse reserves they cannot verify offline', () => {
   const cases: [Partial<ReserveListing>, RegExp][] = [
-    [{id: '2'}, /has not seen this set-aside money yet/],
+    [{id: '2'}, /offline since this money was set aside/],
     [{deviceKey: '00'.repeat(32)}, /does not control/],
     [{remaining: units('10')}, /too small/],
     [{closed: true}, /expired/],

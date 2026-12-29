@@ -24,10 +24,10 @@ export function Receipt({direction, id}: {direction: 'in' | 'out'; id: string}) 
   const tx = direction === 'in' ? incoming!.tx : outgoing!.settledTx
   const unsure = direction === 'out' && !settled && outgoing!.delivery !== 'delivered'
   return (
-    <Screen header={<Header title="Receipt" onBack={back}/>}
+    <Screen refresh={sync} header={<Header title="Receipt" onBack={back}/>}
       footer={tx
         ? <Button label="View on Stellar" icon="ui/open" onPress={() => openLink(phone.chain.txUrl(tx))}/>
-        : !settled && !failed && <Button label={online ? 'Sync now' : 'Waiting for internet'} icon="ui/sync" disabled={!online} busy={sync.busy} onPress={sync.now}/>}>
+        : !settled && !failed && <Button label={online ? 'Settle now' : 'Waiting for internet'} icon="ui/sync" disabled={!online} busy={sync.busy} onPress={sync.now}/>}>
       <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 16, marginBottom: 20}}>
         <View style={{flex: 1}}>
           <Text tone="muted">{direction === 'in' ? `From ${name}` : `To ${name}`}</Text>
@@ -41,7 +41,7 @@ export function Receipt({direction, id}: {direction: 'in' | 'out'; id: string}) 
         <Stage done title={direction === 'in' ? `${name} approved it` : 'You approved it'} detail="With a PIN and a matching palm"/>
         <Stage done={!unsure} title={unsure ? `${name}’s phone never confirmed it` : 'Handed over without internet'} detail={clock(payment.createdAtMs)}/>
         <Stage last done={settled} title={settled || failed ? status : 'Waiting to settle'} detail={settled ? direction === 'in' ? 'The money is in your wallet' : `The money is in ${name}’s wallet`
-          : failed ? 'No money moved' : direction === 'in' ? 'Your phone settles it when it has internet' : `${name}’s phone settles it when it has internet`}/>
+          : failed ? 'No money moved' : direction === 'in' ? online ? 'Settling on Stellar now' : 'Your phone settles it when it has internet' : `${name}’s phone settles it when it has internet`}/>
       </Card>
       <View style={{height: 12}}/>
       <Card>
