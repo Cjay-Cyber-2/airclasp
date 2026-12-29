@@ -9,6 +9,8 @@ const METHODS = ['stellar_signXDR', 'stellar_signMessage']
 const OPEN = 'freighterwallet://'
 const APPROVE_LIMIT = 5 * 60_000
 const REACH_LIMIT = 40_000
+/** WalletConnect normally answers in two or three seconds, so a longer silence means a dead line. */
+const FIRST_LIMIT = 15_000
 const SEND_LIMIT = 8000
 /** WalletConnect's two addresses. Some internet providers block one of them. */
 const RELAYS = ['relay.walletconnect.org', 'relay.walletconnect.com']
@@ -94,10 +96,11 @@ export function freighterPhone({start, open, explain, onReturn, comeBack, reachL
     })
     return started
   }
+  const REACHING = {detail: 'Reaching WalletConnect, which carries messages to your wallet'}
   const reach = async <T>(work: Promise<T>): Promise<T> => {
     work.catch(() => {})
     try {
-      return await waitFor(work, reachLimit, {detail: 'Reaching WalletConnect, which carries messages to your wallet'})
+      return await waitFor(work, reachLimit, REACHING)
     } catch (reason) {
       if (reason instanceof Stopped) throw reason
       // Begin again next time, perhaps through the other address.
@@ -127,10 +130,19 @@ export function freighterPhone({start, open, explain, onReturn, comeBack, reachL
   return {
     anyWallet: true,
     async connect(any = false) {
-      const client = await reach(link())
-      const {uri, approval} = await reach(client.connect({
+      let client = await reach(link())
+      const invite = () => client.connect({
         optionalNamespaces: {stellar: {chains: [CHAIN], methods: METHODS, events: ['accountsChanged']}},
-      }))
+      })
+      const first = invite()
+      first.catch(() => {})
+      const {uri, approval} = await waitFor(first, Math.min(FIRST_LIMIT, reachLimit), REACHING).catch(async reason => {
+        if (reason instanceof Stopped) throw reason
+        // A line opened on a weak connection can stay silent for good. A new one usually works.
+        started = null
+        client = await reach(link())
+        return reach(invite())
+      })
       if (!uri) throw new Error('Could not start the connection. Try again')
       const answer = approval()
       answer.catch(() => {})
@@ -184,6 +196,7 @@ export async function explainSilence(visit: Visit = fetch, now = Date.now(), lim
 }
 
 type Core = {core: {relayer: {relayUrl?: string; transportClose(): Promise<void>; transportOpen(url: string): Promise<void>; restartTransport(): Promise<void>}}}
+let begun = false
 /** Loaded only when someone picks a wallet app, because the client is large. */
 export async function startWalletConnect(projectId: string, relay?: string): Promise<Link> {
   const [{SignClient}, found] = await Promise.all([
@@ -200,11 +213,12 @@ export async function startWalletConnect(projectId: string, relay?: string): Pro
       icons: [], redirect: {native: 'airclasp://'},
     },
   })
-  // A second start gets the first one's connection back, which may point at an address that is blocked.
+  // A second start gets the first one's connection back, which may be dead or point at an address that is blocked.
   const {relayer} = (client as unknown as Core).core
-  if (relayer.relayUrl !== relayUrl) {
+  if (begun || relayer.relayUrl !== relayUrl) {
     await relayer.transportClose()
     await relayer.transportOpen(relayUrl).catch(() => {})
   }
+  begun = true
   return Object.assign(client as unknown as Link, {wake: () => relayer.restartTransport()})
 }

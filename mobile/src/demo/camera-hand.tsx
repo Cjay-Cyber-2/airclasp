@@ -14,6 +14,7 @@ export function CameraHand(props: ScannerProps) {
     addEventListener('message', hear)
     return () => removeEventListener('message', hear)
   }, [])
+  if (!props.live) return null
   return <iframe ref={frame} title="Palm reader" allow="camera" src={`/scanner/index.html#mode=${props.mode}&facing=${props.facing}`}
     style={{border: 0, width: '100%', height: '100%', position: 'absolute', inset: 0}}/>
 }

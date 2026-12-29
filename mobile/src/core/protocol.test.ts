@@ -97,11 +97,11 @@ function meet(payer: Phone, payee: Phone, amount: string, link = wire()) {
   const paying = new PayerSession(link.payer, payer.env)
   return {receiving, paying, link}
 }
-function approve(paying: PayerSession, receiving: PayeeSession, payer: Phone, amount: string) {
+function approve(paying: PayerSession, receiving: PayeeSession, payer: Phone, amount: string, palms = template) {
   paying.select(amount, payer.deviceSecret)
   assert.equal(paying.state.step, 'accepted')
   assert.equal(receiving.state.step, 'joined')
-  paying.approve(paymentId(receiving.request), secrets(payer))
+  paying.approve(paymentId(receiving.request), {...secrets(payer), template: palms})
 }
 function pay(payer: Phone, payee: Phone, amount: string, link = wire()) {
   const session = meet(payer, payee, amount, link)
@@ -192,6 +192,17 @@ test('the wrong hand signs nothing and can be tried again', () => {
   receiving.release(other, false)
   assert.equal(payer.wallet.state.outgoing.length, 0)
   assert.equal(receiving.state.step, 'hand')
+  receiving.release(own, false)
+  assert.equal(paying.state.step, 'delivered')
+})
+
+test('the hand that puts the money down has to be the one that picked it up', () => {
+  const {payer, ada} = setup()
+  const {paying, receiving} = meet(payer, ada, '15')
+  approve(paying, receiving, payer, '15', {...template, samples: [...own.cells, ...other.cells]})
+  assert.ok(paying.grab(own, false))
+  receiving.release(other, false)
+  assert.equal(payer.wallet.state.outgoing.length, 0)
   receiving.release(own, false)
   assert.equal(paying.state.step, 'delivered')
 })

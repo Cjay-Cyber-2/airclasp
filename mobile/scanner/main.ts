@@ -8,6 +8,8 @@ type NativeWindow = Window & {ReactNativeWebView?: {postMessage(text: string): v
 const options = new URLSearchParams(location.hash.slice(1))
 const mode = options.get('mode') as ScanMode
 const facing = options.get('facing') === 'environment' ? 'environment' : 'user'
+/** The phone app opens this page early, so the reader is loaded before the camera is needed. */
+const early = options.has('early')
 
 const video = document.querySelector('video')!
 const work = document.createElement('canvas')
@@ -79,11 +81,15 @@ function pixels() {
   return {data: gray, width, height}
 }
 
-async function run() {
-  await Promise.all([openCamera(), openModel()]).then(([, landmarker]) => {
+const model = openModel()
+model.catch(() => {})
+/** One gesture, from camera on to camera off. */
+async function read() {
+  await Promise.all([openCamera(), model]).then(([, landmarker]) => {
     tell({type: 'ready'})
     const machine = new ScanMachine(mode)
     let last = ''
+    lit = false
     const tick = (atMs: number) => {
       if (video.readyState >= 2) {
         const {videoWidth: width, videoHeight: height} = video
@@ -106,15 +112,19 @@ async function run() {
     const finish = ({palms}: ScanStep) => {
       tell({type: 'done', palms})
       ;(video.srcObject as MediaStream).getTracks().forEach(track => track.stop())
-      landmarker.close()
     }
     requestAnimationFrame(tick)
   })
 }
 
-run().catch((error: unknown) => {
+const begin = () => read().catch((error: unknown) => {
   const name = error instanceof DOMException ? error.name : ''
   const reason = name === 'NotAllowedError' ? 'denied' : name === 'NotFoundError' ? 'missing'
     : name === 'NotReadableError' ? 'busy' : 'failed'
   tell({type: 'error', reason, detail: String(error)})
 })
+
+// Each call reads one more gesture, so a second try does not load everything again.
+if (early) Object.assign(window, {begin})
+else void begin()
+tell({type: 'loaded'})

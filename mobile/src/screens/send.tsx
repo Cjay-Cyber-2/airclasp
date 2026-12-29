@@ -3,7 +3,7 @@ import {View} from 'react-native'
 import {suffix} from '../app/phone.ts'
 import type {Peer} from '../app/platform.ts'
 import {parseAmount} from '../airlock.ts'
-import type {Link, PayerSession, PayerState} from '../core/protocol.ts'
+import {OUT_OF_RANGE, type Link, type PayerSession, type PayerState} from '../core/protocol.ts'
 import {formatUnits} from '../core/wallet.ts'
 import {feel} from '../ui/haptics.ts'
 import {Creases} from '../ui/motion.tsx'
@@ -15,6 +15,8 @@ import {AmountEntry, pretty, readAmount, tidy} from './money.tsx'
 import {EnterPin} from './pin.tsx'
 
 const ANSWER_MS = 12_000
+/** A fresh connection sometimes breaks at once. Nothing is agreed yet, so it is safe to try again. */
+const JOIN_TRIES = 3
 
 export function Send() {
   const {phone, back} = useApp()
@@ -33,31 +35,39 @@ export function Send() {
 
 function Pay({amount, onBack}: {amount: string; onBack: () => void}) {
   const {phone} = useApp()
-  const [session, setSession] = useState<PayerSession | null>(null)
+  const [open, setOpen] = useState<{session: PayerSession; link: Link} | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
-  const link = useRef<Link | null>(null)
-  const active = useRef(true)
+  const [joining, setJoining] = useState(false)
+  /** Goes up when the person leaves, so a connection that is still being made is dropped. */
+  const visit = useRef(0)
 
-  const leave = () => setSession(null)
-  useEffect(() => {
-    active.current = true
-    return () => { active.current = false }
-  }, [])
+  const leave = () => {
+    visit.current++
+    setJoining(false)
+    setOpen(null)
+  }
+  useEffect(() => () => { visit.current++ }, [])
   // Leaving a payment, for any reason, tells the other phone and hangs up.
-  useEffect(() => session ? () => {
-    session.cancel()
-    link.current?.close()
-  } : undefined, [session])
+  useEffect(() => open ? () => {
+    open.session.cancel()
+    open.link.close()
+  } : undefined, [open])
 
-  const pick = async (peer: Peer) => {
-    feel('recipientSelected')
+  const pick = async (peer: Peer, tries = 1) => {
+    if (tries === 1) feel('recipientSelected')
     setProblem(null)
+    const mine = visit.current
     try {
       const opened = await phone.platform.radio.connect(peer.id)
-      if (!active.current) return opened.close()
-      link.current = opened
+      if (visit.current !== mine) return opened.close()
       const next = phone.pay(opened)
+      let agreed = false
       next.subscribe(state => {
+        if (state.step === 'accepted') agreed = true
+        if (state.step === 'stopped' && !agreed && state.reason.startsWith(OUT_OF_RANGE) && tries < JOIN_TRIES && visit.current === mine) {
+          setJoining(true)
+          void pick(peer, tries + 1)
+        }
         if (state.step !== 'offered') return
         try {
           if (suffix(state.request.to) !== peer.suffix) throw new Error('Their account changed. Choose them again.')
@@ -67,13 +77,17 @@ function Pay({amount, onBack}: {amount: string; onBack: () => void}) {
           next.cancel()
         }
       })
-      setSession(next)
+      setOpen({session: next, link: opened})
+      setJoining(false)
     } catch (error) {
+      if (visit.current !== mine) return
+      setJoining(false)
+      setOpen(null)
       setProblem(plain(error))
     }
   }
-  if (!session) return <FindPeople amount={amount} problem={problem} onPick={pick} onBack={onBack}/>
-  return <Steps session={session} amount={amount} problem={problem} onLeave={leave}/>
+  if (!open) return <FindPeople amount={amount} problem={problem} onPick={pick} onBack={onBack}/>
+  return <Steps session={open.session} amount={amount} problem={problem} onLeave={leave} joining={joining}/>
 }
 
 function FindPeople({amount, problem, onPick, onBack}: {
@@ -119,8 +133,8 @@ function FindPeople({amount, problem, onPick, onBack}: {
   )
 }
 
-function Steps({session, amount, problem, onLeave}: {
-  session: PayerSession; amount: string; problem: string | null; onLeave: () => void
+function Steps({session, joining, amount, problem, onLeave}: {
+  session: PayerSession; joining: boolean; amount: string; problem: string | null; onLeave: () => void
 }) {
   const {phone, go} = useApp()
   const {outgoing} = useWallet()
@@ -147,19 +161,18 @@ function Steps({session, amount, problem, onLeave}: {
     return () => clearTimeout(timer)
   }, [session, state])
 
-  if (state.step === 'stopped') return (
+  if (state.step === 'stopped' && !joining) return (
     <Moment mood="apart" title="No payment sent" detail={problem ?? state.reason}
       footer={<><Button label="Try again" onPress={onLeave}/><Button label="Close" kind="plain" onPress={home}/></>}/>
   )
-  if (state.step === 'connecting' || state.step === 'offered' || state.step === 'asking') return (
+  if (state.step === 'stopped' || state.step === 'connecting' || state.step === 'offered' || state.step === 'asking') return (
     <Moment title="Checking their request" amount={pretty(amount)} footer={<Button label="Cancel" kind="quiet" onPress={onLeave}/>}/>
   )
   const {name, to} = state.request
-  if (state.step === 'accepted' && asking) return (
+  const instead = state.step === 'accepted' && asking ? (
     <EnterPin title="Enter your PIN" detail={`Pay ${pretty(amount)} USDC to ${name}`} onBack={() => setAsking(false)}
       check={pin => phone.authorize(session, state.request, pin)} onDone={() => setAsking(false)}/>
-  )
-  if (state.step === 'accepted') return (
+  ) : state.step === 'accepted' ? (
     <Screen header={<Header title="Check the payment" onBack={onLeave}/>} footer={<Button label="Continue" onPress={() => setAsking(true)}/>}>
       <View style={{flexGrow: 1, justifyContent: 'center', paddingVertical: 24, gap: 14}}>
         <Face name={name} size={84} bold/>
@@ -176,13 +189,12 @@ function Steps({session, amount, problem, onLeave}: {
       </Card>
       <Text kind="metadata" tone="muted" style={{marginTop: 16}}>Next: your PIN, then your hand.</Text>
     </Screen>
-  )
-  if (mismatch) return (
+  ) : mismatch ? (
     <Moment mood="apart" title="That palm didn’t match" detail="Nothing was sent."
       footer={<><Button label="Try again" onPress={() => setMismatch(false)}/><Button label="Cancel" kind="plain" onPress={onLeave}/></>}/>
-  )
-  if (state.step === 'approved') return (
-    <HandScan mode="grab" detail={`${pretty(amount)} USDC for ${name}`} onCancel={onLeave}
+  ) : undefined
+  if (state.step === 'accepted' || state.step === 'approved') return (
+    <HandScan mode="grab" detail={`${pretty(amount)} USDC for ${name}`} onCancel={onLeave} instead={instead}
       onPalms={([palm], simulated) => {
         if (session.grab(palm, simulated) || session.state.step !== 'approved') return
         feel('handRejected')

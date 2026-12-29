@@ -83,6 +83,17 @@ test('says why when WalletConnect cannot be reached, and lets the person stop', 
   assert.deepEqual(opened, [])
 })
 
+test('a line that stays silent is replaced by a new one without asking the person', async () => {
+  let starts = 0
+  const good = {connect: async () => ({uri: 'wc:b', approval: async () => ({namespaces: {stellar: {accounts: [`stellar:testnet:${ACCOUNT}`]}}})})}
+  const app = freighterPhone({
+    start: async () => (starts++ ? good : {connect: () => new Promise(() => {})}) as unknown as Link,
+    open: async () => {}, explain: async () => 'Blocked here', reachLimit: 20,
+  })
+  assert.equal(await app.connect(), ACCOUNT)
+  assert.equal(starts, 2)
+})
+
 test('any wallet can be asked, and its app can be opened again', async () => {
   const {app, opened} = wallet(async () => ({}))
   const stop = walletWait.subscribe(() => walletWait.get()?.again?.())

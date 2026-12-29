@@ -4,8 +4,10 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import expo.modules.kotlin.Promise
@@ -21,6 +23,7 @@ internal val TO_PAYER: UUID = UUID.fromString("a17c1a52-5c1e-4b1d-9d6f-6f0a7c3e1
 internal val NOTIFY_SETTING: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
 private const val TURN_ON = 4021
+internal const val POWER_LOST = "Bluetooth was switched off. Press Try again and allow it"
 
 internal class RadioException(message: String) : CodedException(message)
 
@@ -58,6 +61,14 @@ class AirclaspRadioModule : Module() {
   private val payee by lazy { PayeeRadio(context, manager, main, events) }
   private val payer by lazy { PayerRadio(context, manager, main, events) }
 
+  private val switched = object : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+      if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR) != BluetoothAdapter.STATE_OFF) return
+      payee.powerLost()
+      payer.powerLost()
+    }
+  }
+
   override fun definition() = ModuleDefinition {
     Name("AirclaspRadio")
     Events("onPeer", "onOpen", "onPacket", "onClose", "onProblem")
@@ -82,7 +93,9 @@ class AirclaspRadioModule : Module() {
       run(promise) { if (!payee.close(link)) payer.close(link) }
     }
 
+    OnCreate { context.registerReceiver(switched, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)) }
     OnDestroy {
+      runCatching { context.unregisterReceiver(switched) }
       main.post {
         payee.shutDown()
         payer.shutDown()

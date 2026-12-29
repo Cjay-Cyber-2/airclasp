@@ -88,6 +88,8 @@ export type PayerState =
   | {step: 'unknown'; request: PaymentRequest; payment: Outgoing}
   | {step: 'stopped'; reason: string}
 
+export const OUT_OF_RANGE = 'The other phone went out of range'
+
 export type PayerSecrets = {
   template: PalmTemplate
   /** Called once, after a matching palm. It must return the raw device key for signing. */
@@ -102,6 +104,8 @@ export class PayerSession extends Session<PayerState> {
   #challenge: string | null = null
   #approvedUntilMs = 0
   #secrets: PayerSecrets | null = null
+  /** The hand that picked the money up. The same one has to put it down. */
+  #held: PalmCode | null = null
   #simulated = false
   #timer: ReturnType<typeof setTimeout> | null = null
 
@@ -145,6 +149,7 @@ export class PayerSession extends Session<PayerState> {
     if (this.state.step !== 'approved' || !this.#secrets) throw new Error('Not ready')
     if (!this.#stillApproved()) return false
     if (!matchesPalm(this.#secrets.template, palm)) return false
+    this.#held = palm
     this.#simulated = simulated
     this.go({step: 'armed', request: this.state.request, retry: false})
     this.#send({type: 'armed'})
@@ -168,6 +173,7 @@ export class PayerSession extends Session<PayerState> {
   #forget() {
     this.#secrets?.deviceSecret.fill(0)
     this.#secrets = null
+    this.#held = null
     this.#challenge = null
   }
 
@@ -179,7 +185,7 @@ export class PayerSession extends Session<PayerState> {
   #closed() {
     if (this.state.step === 'sending') this.#unknown()
     else if (!['delivered', 'unknown', 'stopped'].includes(this.state.step)) {
-      this.#stop('The other phone went out of range. Nothing was sent')
+      this.#stop(`${OUT_OF_RANGE}. Nothing was sent`)
     }
   }
 
@@ -233,7 +239,7 @@ export class PayerSession extends Session<PayerState> {
     if (!this.#stillApproved()) return
     const {template, deviceSecret} = this.#secrets!
     const fresh = incoming.challenge === this.#challenge
-    const matched = fresh && matchesPalm(template, incoming.palm)
+    const matched = fresh && matchesPalm(template, incoming.palm) && matchesPalm({samples: this.#held!.cells}, incoming.palm)
     this.#send({type: 'hand', matched})
     if (!matched) {
       this.go({step: 'armed', request, retry: true})
@@ -298,7 +304,7 @@ export class PayeeSession extends Session<PayeeState> {
     link.onMessage(bytes => this.#receive(bytes))
     link.onClose(() => {
       if (!['received', 'stopped'].includes(this.state.step)) {
-        this.go({step: 'stopped', reason: 'The other phone went out of range'})
+        this.go({step: 'stopped', reason: OUT_OF_RANGE})
       }
     })
   }

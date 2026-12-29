@@ -15,8 +15,10 @@ const GRID = 32
 const CELLS = GRID * GRID
 const DIRECTIONS = 6
 const KERNEL = 23
-/** Unrelated palms land near 0.39 and the same palm near 0.2. Lower is more alike. */
-export const MATCH_THRESHOLD = 0.285
+/** Lower is more alike. The same palm lands near 0.15. In testing the closest stranger reached 0.297. */
+export const MATCH_THRESHOLD = 0.28
+/** One look this close settles it. Otherwise two separate looks must agree. */
+export const SURE_THRESHOLD = 0.25
 export const MAX_LOOKS = 4
 /** Goes up when the code itself changes, so an older saved palm is read again. */
 export const PALM_VERSION = 2
@@ -263,8 +265,20 @@ export function buildTemplate(captures: PalmCode[], nowMs: number): PalmTemplate
   return {version: PALM_VERSION, hand: captures[0].hand, samples, createdAtMs: nowMs}
 }
 
-/** True when any look agrees with any saved sample. The lines decide, not the left or right label. */
+/**
+ * True when one look is very close to a saved sample, or two looks are close enough. The lines
+ * decide, not the left or right label.
+ */
 export function matchesPalm(template: Pick<PalmTemplate, 'samples'>, capture: PalmCode): boolean {
   if (!Array.isArray(capture.cells) || capture.cells.length > MAX_LOOKS) return false
-  return capture.cells.some(look => template.samples.some(sample => palmDistance(sample, look) <= MATCH_THRESHOLD))
+  let close = 0
+  for (const look of new Set(capture.cells)) {
+    let best = 1
+    for (const sample of template.samples) {
+      best = Math.min(best, palmDistance(sample, look))
+      if (best <= SURE_THRESHOLD) return true
+    }
+    if (best <= MATCH_THRESHOLD && ++close === 2) return true
+  }
+  return false
 }

@@ -44,7 +44,12 @@ internal class PayeeRadio(
     if (manager.adapter?.isEnabled != true) throw RadioException("Turn on Bluetooth and try again")
     label = label(name, suffix)
     listening = true
-    if (server != null) return advertise()
+    if (server != null) {
+      if (clients.isNotEmpty()) return advertise()
+      // A server left over from an earlier payment may have died with Bluetooth, so begin with a new one.
+      server?.close()
+      server = null
+    }
     // Advertising starts from onServiceAdded, so nobody can connect to a half-built service.
     val created = manager.openGattServer(context, callback) ?: throw RadioException("This phone could not open Bluetooth")
     server = created
@@ -67,7 +72,7 @@ internal class PayeeRadio(
     advertiser.startAdvertising(
       AdvertiseSettings.Builder()
         .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
-        .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_LOW)
+        .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
         .setConnectable(true).build(),
       AdvertiseData.Builder().addServiceUuid(ParcelUuid(SERVICE)).build(),
       AdvertiseData.Builder().addManufacturerData(COMPANY, label).build(),
@@ -103,6 +108,14 @@ internal class PayeeRadio(
     clients.keys.toList().forEach(::drop)
     server?.close()
     server = null
+  }
+
+  /** Bluetooth went off, which closes the server and every connection without telling them. */
+  fun powerLost() {
+    clients.keys.toList().forEach(::drop)
+    server?.close()
+    server = null
+    if (listening) events.problem(POWER_LOST)
   }
 
   private fun drop(link: String) {

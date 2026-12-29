@@ -11,6 +11,7 @@ import {hearScanner} from './scanner-messages.ts'
 const PAGE = 'file:///android_asset/scanner/index.html'
 /** An old web view or a stuck camera says nothing at all, so silence has to become an error. */
 const START_LIMIT_MS = 45_000
+const LOADED = JSON.stringify({type: 'loaded'})
 
 export function NativeScanner(props: ScannerProps) {
   const [allowed, setAllowed] = useState(false)
@@ -20,21 +21,27 @@ export function NativeScanner(props: ScannerProps) {
     void Camera.requestCameraPermissionsAsync().then(({granted}) =>
       granted ? setAllowed(true) : latest.current.onError('denied'), () => latest.current.onError('failed'))
   }, [])
+  const page = useRef<WebView<object>>(null)
+  const [loaded, setLoaded] = useState(false)
   const [started, setStarted] = useState(false)
+  const {live} = props
+  useEffect(() => { if (!live) setStarted(false) }, [live])
+  useEffect(() => { if (live && loaded) page.current?.injectJavaScript('begin(); true') }, [live, loaded])
   useEffect(() => {
-    if (!allowed || started) return
+    if (!allowed || !live || started) return
     const timer = setTimeout(() => latest.current.onError('failed'), START_LIMIT_MS)
     return () => clearTimeout(timer)
-  }, [allowed, started])
+  }, [allowed, live, started])
   const loader = <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.cover]}><Spinner/></View>
   if (!allowed) return loader
   return (
-    <View style={styles.page}><WebView
-      source={{uri: `${PAGE}#mode=${props.mode}&facing=${props.facing}`}} style={styles.page}
+    <View style={styles.page}><WebView ref={page}
+      source={{uri: `${PAGE}#mode=${props.mode}&facing=${props.facing}&early`}} style={styles.page}
       originWhitelist={['file://*']} onShouldStartLoadWithRequest={({url}) => url.split('#')[0] === PAGE}
       allowFileAccess allowFileAccessFromFileURLs
       mediaPlaybackRequiresUserAction={false} mediaCapturePermissionGrantType="grant"
       onMessage={({nativeEvent}) => {
+        if (nativeEvent.data === LOADED) return setLoaded(true)
         setStarted(true)
         hearScanner(nativeEvent.data, latest.current)
       }}

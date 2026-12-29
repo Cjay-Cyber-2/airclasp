@@ -112,3 +112,30 @@ No stranger was accepted. The check it replaced missed 23% of torch-lit palms an
 - **Emulator, after the change:** in [run 52519828850](https://github.com/Cjay-Cyber-2/airclasp/actions/runs/52519828850) the wallet, offline payment and camera checks passed. The wallet check saw the blocked-internet message and the MetaMask message, then connected a stand-in wallet and set money aside.
 - **Unexplained:** in the run before it, with the same app file, the camera check failed because the emulator went back to its home screen while the reader was starting. The reason was not recorded. The check now records why Android closed the app if it happens again.
 - **Not yet known:** whether Cjay's phone connects to Varial with this change.
+
+**Worked, later that day:** Cjay completed payments between two real Android phones over Bluetooth, with a real hand, and the wallet connected. These are the first payments on real phones. Two things in the recordings were not good enough:
+
+- **Failed:** the first Bluetooth connection hung (about 30 seconds on one recording) and then said it could not connect, with the phones side by side. The second try worked in about 3 seconds. The likely cause is that the paying phone kept searching at full power while it connected.
+- **Slow:** the camera took about 5 seconds to start after the PIN, because the palm reader was only loaded then.
+
+### Changes made after those recordings
+| Change | Checked how |
+|---|---|
+| The search pauses before connecting. A try that hangs is dropped after 4 seconds and made again by itself, up to 4 times, at the other phone's newest address | Compiled, and paid over the emulators' virtual Bluetooth. **Not yet tried again on real phones** |
+| A connection that breaks before anything is agreed is made again without asking the person | Types only. Not forced to happen in a test |
+| Bluetooth switched off halfway is noticed and said | Compiled only |
+| The palm reader loads while the person checks the payment, so the camera opens at once | Chrome: camera stays off until needed, then starts in under half a second. Not timed on a real phone |
+| The hand that puts the money down must match the saved palm and the hand that picked it up | Automated test |
+| A palm that is only fairly close must match in two separate looks | Automated test, and the photos below |
+| A silent WalletConnect line is replaced by a new one | Automated test |
+
+### Palm check with the stricter rule, on research photos
+Photos of 600 palms, each taken on two days. The palm was saved from the first day and read on the second. The photos are not in this repository.
+
+| Check | Result |
+|---|---|
+| Strangers, 9,000 tries on 450 of the palms, 4 looks each | 0 accepted. The closest scored 0.297. The limit is 0.28, twice, or 0.25 once |
+| Owner, one check of 4 looks | 2 of 450 refused |
+| Owner, a whole payment (closing the hand, opening it, and both hands agreeing) | 11 of 600 refused, about 2% |
+
+Refused owners can try again. This is a test on photos taken with a steady camera, not on live people, and 0 in 9,000 does not mean it can never happen. The PIN is the real guard.

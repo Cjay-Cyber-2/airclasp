@@ -15,8 +15,8 @@ import {DrawnHand} from './hands.tsx'
 const HANDS = {owner: 'Drawn hand', stranger: 'A stranger’s hand', camera: 'My camera'} as const
 type HandChoice = keyof typeof HANDS
 const SCANNERS = {
-  owner: (props: ScannerProps) => <DrawnHand person={OWNER} {...props}/>,
-  stranger: (props: ScannerProps) => <DrawnHand person={STRANGER} {...props}/>,
+  owner: (props: ScannerProps) => props.live && <DrawnHand person={OWNER} {...props}/>,
+  stranger: (props: ScannerProps) => props.live && <DrawnHand person={STRANGER} {...props}/>,
   camera: CameraHand,
 }
 const NO_INSETS = {top: 0, bottom: 0, left: 0, right: 0}

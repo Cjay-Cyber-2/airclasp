@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buildTemplate, classifyPose, describePalm, encodePalm, extractPalm, facesPalm, matchesPalm, palmDistance, sharpness,
-  MATCH_THRESHOLD, MIN_SHARPNESS, type GrayImage, type Point,
+  MATCH_THRESHOLD, SURE_THRESHOLD, MIN_SHARPNESS, type GrayImage, type Point,
 } from './palm.ts'
 import {drawPalm, handPoints} from './synthetic-hand.ts'
 
@@ -53,6 +53,25 @@ test('templates need three agreeing scans of one hand', () => {
   // The model often calls a right hand a left one in poor light, so the label decides nothing.
   assert.ok(matchesPalm(template, {...capture, hand: 'left'}))
   assert.ok(!matchesPalm(template, {hand: 'right', cells: ['x'.repeat(1024)]}))
+})
+
+test('a look that is only fairly close needs a second look to agree', () => {
+  const first = encodePalm(scan(1))
+  /** The same palm with some of its lines smeared, until it is only fairly close. */
+  const smeared = (step: number) => {
+    const cells = [...first]
+    for (let at = 0; ; at = (at + step) % cells.length) {
+      cells[at] = ((parseInt(cells[at], 12) + 3) % 12).toString(12)
+      const look = cells.join('')
+      if (palmDistance(first, look) > SURE_THRESHOLD) return look
+    }
+  }
+  const looks = [smeared(37), smeared(101)]
+  for (const look of looks) assert.ok(palmDistance(first, look) <= MATCH_THRESHOLD)
+  const template = {samples: [first]}
+  assert.ok(!matchesPalm(template, {hand: 'right', cells: [looks[0]]}))
+  assert.ok(!matchesPalm(template, {hand: 'right', cells: [looks[0], looks[0]]}), 'the same look twice is one look')
+  assert.ok(matchesPalm(template, {hand: 'right', cells: looks}))
 })
 
 test('a palm turned while its finger joints stay put is still matched, and one good look is enough', () => {

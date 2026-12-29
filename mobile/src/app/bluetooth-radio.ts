@@ -94,7 +94,7 @@ export class BluetoothRadio implements Radio {
     })
     radio.addListener('onPacket', ({link, hex}) => this.#links.get(link)?.packet(fromHex(hex)))
     radio.addListener('onClose', ({link}) => {
-      this.#dialing.get(link)?.fail(new Error('Could not connect. Move the phones closer and try again'))
+      this.#dialing.get(link)?.fail(new Error('Could not connect. Keep Receive open on the other phone, then try again'))
       this.#dialing.delete(link)
       this.#links.get(link)?.closed()
       this.#links.delete(link)
@@ -121,6 +121,8 @@ export class BluetoothRadio implements Radio {
     const seen = new Map<string, {peer: Peer; atMs: number}>()
     let shown = ''
     const show = () => {
+      // The search rests while a connection is made, so nobody is missing yet.
+      if (this.#dialing.size) for (const entry of seen.values()) entry.atMs = Date.now()
       for (const [id, {atMs}] of seen) if (Date.now() - atMs > LOST_AFTER_MS) seen.delete(id)
       const peers = [...seen.values()].map(entry => entry.peer)
       const next = JSON.stringify(peers)
@@ -128,6 +130,8 @@ export class BluetoothRadio implements Radio {
       shown = next
     }
     const peers = this.#radio.addListener('onPeer', ({id, name, suffix}) => {
+      // The same phone under a new address replaces the old one.
+      for (const [old, {peer}] of seen) if (old !== id && peer.name === name && peer.suffix === suffix) seen.delete(old)
       seen.set(id, {peer: {id, name, suffix}, atMs: Date.now()})
       show()
     })

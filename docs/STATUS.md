@@ -5,11 +5,12 @@ Last updated 29 December 2026 (Lagos).
 Cjay tried the app on real phones and asked for the changes below on 29 December. They replace earlier decisions where the two differ.
 
 - **PIN.** The app has its own 4-digit PIN, chosen on first run. The PIN is stretched and sealed in the phone's secure storage, and wrong tries make the wait longer. No fingerprint, face or phone lock is needed any more.
-- **Palm check.** Rebuilt after the receiver's camera refused a real hand held in torch light. The payer still decides the match. No lines are drawn over the hand.
+- **Palm check.** Rebuilt after the receiver's camera refused a real hand held in torch light. The payer still decides the match. Later the same day it was made stricter: a palm that is only fairly close must match in two looks, and the hand that puts the money down must also match the hand that picked it up. No lines are drawn over the hand.
 - **Settling.** Only the phone that was paid submits the claim. The payer's manual settlement was removed.
-- **Bluetooth.** The app asks Android to turn Bluetooth on. Android shows one Allow button, and since Android 13 no app may skip it.
+- **Bluetooth.** The app asks Android to turn Bluetooth on. Android shows one Allow button, and since Android 13 no app may skip it. Cjay paid between two real Android phones on 29 December, but the first connection hung and the second worked. The paying phone now stops searching before it connects, and drops and repeats a stuck try by itself. **That fix has not been tried on real phones yet.**
+- **Camera.** The palm reader loads while the payer checks the payment, so the camera should open at once. Not timed on a real phone yet.
 - **Wallets.** Pick the Airclasp wallet or Freighter on first run and change it later. Offline steps are signed by a key on the phone, so Freighter is only asked online. One signed message lets the phone receive for a Freighter account.
-- **Wallet connection.** On Cjay's phone the first WalletConnect build waited for ever and Varial (Freighter's new name) never opened. The app now has a time limit, says why it stopped, and can try again. MetaMask, Phantom and Solflare are listed with the reason they cannot be used. Not yet confirmed on the real phone.
+- **Wallet connection.** On Cjay's phone the first WalletConnect build waited for ever and Varial (Freighter's new name) never opened. The app now has a time limit, says why it stopped, and can try again. MetaMask, Phantom and Solflare are listed with the reason they cannot be used. Cjay has since connected it on a real phone. A connection that stays silent is now replaced by itself.
 - **Screens.** Home, Activity, Wallet and Settings, with Set aside, Add money, Send online, Receipt and How it works pages. The three-piece logo shows loading. No 3D art or glow.
 - **Android only.** The iPhone radio was removed.
 - A receiver with internet looks up a new reserve by itself, also in the middle of a payment. A receiver that has been offline since the reserve was opened cannot check it, so it refuses.
@@ -34,8 +35,8 @@ Details, and what was not tested, are in [TESTS.md](TESTS.md).
 - **Android first.** The person being paid is the Bluetooth host and the payer connects to them.
 
 ## Next
-1. Confirm that the real Varial (Freighter) app opens and connects on a real phone. It works with a stand-in wallet.
-2. Try two real Android phones with real hands in different light. Record results in TESTS.md.
+1. Repeat the payment on the two real phones and time the first Bluetooth connection and the camera. Record results in TESTS.md.
+2. Try real hands in different light.
 3. Measure the palm check on consenting people, or replace it with a licensed one.
 4. Replace the full reserve list with something smaller for large numbers of users.
 5. Outside review of the contract before any talk of real money.

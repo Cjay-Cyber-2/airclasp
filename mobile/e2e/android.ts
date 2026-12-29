@@ -112,6 +112,7 @@ class Emulator {
     }
     await this.sh(`am start -n ${APP}/.MainActivity`)
   }
+  async wentToWallet() { return (await this.sh('dumpsys activity activities')).includes('freighterwallet://wc-redirect') }
   async connectFreighter(wallet: Wallet) {
     await this.adb('install', '-r', process.env.STAND_IN!)
     // A phone whose internet cannot find WalletConnect must be told so, not left waiting.
@@ -121,13 +122,26 @@ class Emulator {
     await this.find(/cannot reach WalletConnect/, 60_000)
     await this.picture('wallet-blocked')
     await this.sh('settings put global private_dns_mode off')
-    await wait(8000)
+    // The pretend phone needs a while to find its internet again after that.
+    await wait(20_000)
     await this.press('MetaMask')
     await this.find(/doesn’t support Stellar/)
     await this.picture('wallet-list')
     await this.press(/^Varial/)
-    // The pretend phone can need a while to find its internet again after that.
-    for (let tries = 0; tries < 3 && await wait(1500).then(() => this.find(/cannot reach WalletConnect/, 30_000)).then(() => true, () => false); tries++) await this.press(/^Varial/)
+    for (let tries = 0; tries < 4; tries++) {
+      // Until the wallet has opened, a person who reads that it did not work would press again.
+      await wait(1500)
+      const end = Date.now() + 100_000
+      let failed = false
+      while (!failed && Date.now() < end && !(await this.wentToWallet())) {
+        failed = (await this.screen()).some(({text, label}) => /cannot reach WalletConnect|did not answer in time/.test(`${text} ${label}`))
+        if (!failed) await wait(1000)
+      }
+      if (!failed) break
+      console.log(`${this.name}: WalletConnect was not reached, pressing again`)
+      await wait(5000)
+      await this.press(/^Varial/)
+    }
     // Connect, let this phone receive, then hold test USDC. Each one is a trip to the wallet and back.
     for (const asks of [1, 2, 3]) if (wallet.asked.length < asks) await this.#approveInFreighter(wallet, asks)
     await this.find('Teach it your palm', 180_000)

@@ -1,5 +1,5 @@
-import {useEffect, useState} from 'react'
-import {View} from 'react-native'
+import {useEffect, useState, type ReactNode} from 'react'
+import {StyleSheet, View} from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import type {PalmCode} from '../core/palm.ts'
 import type {Hint, ScanMode} from '../core/scan.ts'
@@ -23,10 +23,14 @@ const POSES: Partial<Record<Hint, 'fist' | 'closing' | 'opening'>> = {
 /** Kept while the app is open, so someone who prefers the back camera chooses it once. */
 let favourite: ScannerProps['facing'] = 'user'
 
-/** The live camera step. It finishes only when the scanner reports a complete gesture. */
-export function HandScan({mode, detail, onPalms, onCancel}: {
-  mode: ScanMode; detail: string; onPalms: (palms: PalmCode[], simulated: boolean) => void; onCancel: () => void
+/**
+ * The camera step. It finishes only when the scanner reports a complete gesture. While `instead`
+ * is given, that screen shows and the reader loads out of sight, so the camera opens at once later.
+ */
+export function HandScan({mode, detail, instead, onPalms, onCancel}: {
+  mode: ScanMode; detail: string; instead?: ReactNode; onPalms: (palms: PalmCode[], simulated: boolean) => void; onCancel: () => void
 }) {
+  const live = !instead
   const {Scanner} = useApp()
   const inset = useSafeAreaInsets()
   const [hint, setHint] = useState<{hint: Hint; captured: number} | null>(null)
@@ -37,7 +41,8 @@ export function HandScan({mode, detail, onPalms, onCancel}: {
   const captured = hint?.captured ?? 0
   const act = hint?.hint === 'close-hand' || hint?.hint === 'open-hand'
   // In a dark room the screen itself is a lamp, so everything around the picture turns bright.
-  const dark = hint?.hint === 'dark'
+  const dark = live && hint?.hint === 'dark'
+  useEffect(() => { if (!live) setHint(null) }, [live])
   useEffect(() => { if (hint?.hint === 'close-hand') feel('grabArmed') }, [hint?.hint])
 
   const again = (camera = facing) => {
@@ -47,8 +52,9 @@ export function HandScan({mode, detail, onPalms, onCancel}: {
     setHint(null)
     setAttempt(attempt + 1)
   }
-  return (
-    <View style={{flex: 1, backgroundColor: dark ? '#FFFFFF' : color.obsidian, paddingTop: inset.top + 10, paddingBottom: inset.bottom + 12, paddingHorizontal: 12}}>
+  const reader = (
+    <View importantForAccessibility={live ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!live} aria-hidden={!live}
+      style={{flex: 1, backgroundColor: dark ? '#FFFFFF' : color.obsidian, paddingTop: inset.top + 10, paddingBottom: inset.bottom + 12, paddingHorizontal: 12}}>
       {dark && <PhoneBars icons="dark"/>}
       <View style={{flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 8, paddingBottom: 12}}>
         <View style={{flex: 1}}>
@@ -58,7 +64,7 @@ export function HandScan({mode, detail, onPalms, onCancel}: {
         <IconButton name="ui/flip" label="Use the other camera" onPress={() => again(facing === 'user' ? 'environment' : 'user')}/>
       </View>
       <View style={{flex: 1, borderRadius: radius.card, overflow: 'hidden', backgroundColor: color.surface}}>
-        {!problem && <Scanner key={`${attempt}${facing}`} mode={mode} facing={facing} onPalms={onPalms} onError={setProblem}
+        {!problem && <Scanner key={`${attempt}${facing}`} mode={mode} facing={facing} live={live} onPalms={onPalms} onError={setProblem}
           onHint={(next, count) => setHint({hint: next, captured: count})}/>}
       </View>
       <View style={{flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 104, marginTop: 10, padding: 10, paddingRight: 16, borderRadius: radius.card, backgroundColor: act ? color.copper : color.surface}}>
@@ -79,4 +85,5 @@ export function HandScan({mode, detail, onPalms, onCancel}: {
       </View>
     </View>
   )
+  return <View style={{flex: 1}}>{reader}{instead && <View style={[StyleSheet.absoluteFill, {backgroundColor: color.obsidian}]}>{instead}</View>}</View>
 }

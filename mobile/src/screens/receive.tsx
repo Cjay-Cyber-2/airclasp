@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState, useSyncExternalStore} from 'react'
 import {View} from 'react-native'
-import type {PayeeSession, PayeeState} from '../core/protocol.ts'
+import {OUT_OF_RANGE, type PayeeSession, type PayeeState} from '../core/protocol.ts'
 import {MAX_SNAPSHOT_AGE_MS} from '../core/wallet.ts'
 import {feel} from '../ui/haptics.ts'
 import {Button, Face, Moment, Notice, Row, Text} from '../ui/parts.tsx'
@@ -89,6 +89,11 @@ function Steps({session, amount, onAgain}: {session: PayeeSession; amount: strin
     if (state.step === 'received') feel('claimStored')
     if (state.step === 'hand' && state.retry) feel('handRejected')
   }, [state])
+  // A connection that broke before anything was agreed is not news. Their phone simply tries again.
+  const joined = useRef(false)
+  if (state.step !== 'waiting' && state.step !== 'stopped') joined.current = true
+  const broken = state.step === 'stopped' && state.reason === OUT_OF_RANGE && !joined.current
+  useEffect(() => { if (broken) onAgain() }, [broken])
   useEffect(() => {
     if (state.step === 'received' || state.step === 'stopped') return
     const deadline = session.request.expiresAtMs - Date.now()
@@ -99,21 +104,20 @@ function Steps({session, amount, onAgain}: {session: PayeeSession; amount: strin
   const cancel = <Button label="Cancel" kind="quiet" onPress={() => { session.cancel(); onAgain() }}/>
   const home = () => go({name: 'home'})
 
-  if (state.step === 'stopped') return (
+  if (state.step === 'stopped' && !broken) return (
     <Moment mood="apart" title="No payment received" detail={state.reason}
       footer={<><Button label="Try again" onPress={onAgain}/><Button label="Close" kind="plain" onPress={home}/></>}/>
   )
-  if (state.step === 'waiting') return <Moment amount={pretty(amount)} title="Someone is connecting" footer={cancel}/>
-  if (state.step === 'joined') return (
-    <Moment amount={pretty(amount)} title={`${state.payer} is approving it`} detail="They have the money set aside. Get ready for their hand." footer={cancel}/>
-  )
-  if (state.step === 'hand') return (
-    <HandScan mode="release" key={String(state.retry)} onPalms={([palm], simulated) => session.release(palm, simulated)}
-      detail={state.retry ? 'That hand didn’t match. Try once more' : `${pretty(amount)} USDC from ${state.payer}`}
-      onCancel={() => { session.cancel(); onAgain() }}/>
-  )
-  if (state.step === 'checking') return (
-    <Moment amount={pretty(amount)} title="Checking the hand" detail={`${state.payer}’s phone is comparing it`} footer={cancel}/>
+  if (state.step === 'waiting' || state.step === 'stopped') return <Moment amount={pretty(amount)} title="Someone is connecting" footer={cancel}/>
+  if (state.step === 'joined' || state.step === 'hand' || state.step === 'checking') return (
+    <HandScan mode="release" onPalms={([palm], simulated) => session.release(palm, simulated)}
+      detail={state.step === 'hand' && state.retry ? 'That hand didn’t match. Try once more' : `${pretty(amount)} USDC from ${state.payer}`}
+      onCancel={() => { session.cancel(); onAgain() }}
+      instead={state.step === 'joined' ? (
+        <Moment amount={pretty(amount)} title={`${state.payer} is approving it`} detail="They have the money set aside. Get ready for their hand." footer={cancel}/>
+      ) : state.step === 'checking' ? (
+        <Moment amount={pretty(amount)} title="Checking the hand" detail={`${state.payer}’s phone is comparing it`} footer={cancel}/>
+      ) : undefined}/>
   )
   const payment = incoming.find(({paymentId}) => paymentId === state.paymentId)!
   const footer = (

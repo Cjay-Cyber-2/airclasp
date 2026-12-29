@@ -8,6 +8,8 @@ export type ScannerProps = {
   mode: ScanMode
   /** `user` is the camera beside the screen. The one on the back usually has a light. */
   facing: 'user' | 'environment'
+  /** False while the reader only gets itself ready, with the camera off. */
+  live: boolean
   onHint: (hint: Hint, captured: number) => void
   onPalms: (palms: PalmCode[], simulated: boolean) => void
   onError: (reason: 'denied' | 'missing' | 'busy' | 'failed') => void

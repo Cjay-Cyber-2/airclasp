@@ -1,6 +1,7 @@
 import type {ScannerProps} from '../screens/context.ts'
 
 type Message =
+  | {type: 'loaded'}
   | {type: 'ready'}
   | {type: 'hint'; hint: Parameters<ScannerProps['onHint']>[0]; captured: number}
   | {type: 'done'; palms: Parameters<ScannerProps['onPalms']>[0]}
